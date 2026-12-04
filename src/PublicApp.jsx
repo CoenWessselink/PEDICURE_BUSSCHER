@@ -304,6 +304,11 @@ function Booking() {
   const services = config?.services?.filter(s => s.active !== false && s.onlineBookable && !s.needsReview) || [];
   const service = services.find(s => s.id === serviceId);
   useEffect(() => { if (service && !visit) setVisit(service.firstVisit ? 'eerste' : 'vervolg'); }, [serviceId, config]);
+  useEffect(() => {
+    if (!config || !serviceId || service) return;
+    setServiceId(''); setSlot(null); setAgreed(false); setStep(0);
+    setError('De gekozen behandeling is niet meer online te boeken. Kies een andere behandeling of neem contact op. Uw contactgegevens blijven ingevuld.');
+  }, [config, serviceId, service]);
   useEffect(() => { key.current = uuid(); }, [serviceId, slot?.date, slot?.startTime, client.name, client.email, client.phone]);
   useEffect(() => { if (step > 0) heading.current?.focus(); }, [step]);
   function chooseVisit(value) { setVisit(value); setServiceId(''); setSlot(null); setError(''); }
@@ -321,7 +326,19 @@ function Booking() {
       const result = await api('/api/public/bookings', { method: 'POST', body: { serviceId, date: slot.date, startTime: slot.startTime, client, idempotencyKey: key.current, website } });
       if (!result.appointment?.id || !result.manageToken) throw new Error('De bevestiging is niet volledig ontvangen. Probeer opnieuw; uw aanvraag wordt niet dubbel geboekt.');
       setSaved(result);
-    } catch (e) { setError(e.status === 409 ? 'Dit moment is inmiddels niet meer beschikbaar. Ga terug naar “Moment” en kies een andere tijd. Uw gegevens blijven ingevuld.' : e.message || 'Uw afspraak kon niet worden bevestigd. Probeer het opnieuw.'); }
+    } catch (e) {
+      if (['SLOT_TAKEN', 'CLOSED', 'TIME_PASSED'].includes(e.code)) {
+        setSlot(null); setAgreed(false); setStep(1);
+        setError(`${e.message || 'Dit moment is niet meer beschikbaar.'} Kies een andere tijd. Uw contactgegevens blijven ingevuld.`);
+      } else if (e.code === 'SERVICE_UNAVAILABLE') {
+        setServiceId(''); setSlot(null); setAgreed(false); setStep(0);
+        setError(e.message || 'Deze behandeling is niet meer online te boeken. Kies een andere behandeling of neem contact op.');
+        reload({ background: true });
+      } else {
+        setError(e.message || 'Uw afspraak kon niet worden bevestigd. Probeer het opnieuw.');
+        if (e.code === 'BOOKING_DISABLED') reload({ background: true });
+      }
+    }
     finally { busyRef.current = false; setBusy(false); }
   }
   if (saved) return <BookingSuccess result={saved} service={service} />;
@@ -333,7 +350,7 @@ function Booking() {
         {step === 1 && <><DateTimePicker serviceId={serviceId} value={slot} onChange={setSlot} advanceDays={config.advanceDays} /><div className="jb-waitlist-prompt"><span>Geen passend moment gevonden?</span><button type="button" className="jb-text-button" onClick={() => setWaitlist(!waitlist)}>Bekijk de wachtlijst</button></div>{waitlist && <Waitlist serviceId={serviceId} onClose={() => setWaitlist(false)} />}</>}
         {step === 2 && <form id="jb-client-form" onSubmit={e => { e.preventDefault(); advance(); }} className="jb-client-form"><p>Alleen uw contactgegevens. Een account aanmaken is niet nodig.</p><label>Voor- en achternaam<input autoComplete="name" required maxLength={120} value={client.name} onChange={e => setClient({ ...client, name: e.target.value })} /></label><label>E-mailadres<input type="email" autoComplete="email" required maxLength={200} value={client.email} onChange={e => setClient({ ...client, email: e.target.value })} /><small>Voor de bevestiging en uw persoonlijke afspraaklink.</small></label><label>Telefoonnummer<input type="tel" autoComplete="tel" required minLength={8} maxLength={30} value={client.phone} onChange={e => setClient({ ...client, phone: e.target.value })} /><small>Zodat Joanne u kan bereiken als er iets verandert.</small></label><div className="jb-honeypot" aria-hidden="true"><label>Website<input tabIndex={-1} autoComplete="off" value={website} onChange={e => setWebsite(e.target.value)} /></label></div><p className="jb-fineprint">Vul hier geen medische informatie in. Bijzonderheden bespreekt u rechtstreeks met Joanne. <Link to="/privacy" target="_blank" rel="noopener">Lees de privacyverklaring.</Link></p></form>}
         {step === 3 && <form id="jb-confirm-form" onSubmit={submit}><BookingSummary compact service={service} slot={slot} client={client} edit={changeStep} /><div className="jb-confirm-note"><CalendarDays size={19} /><p>U kunt uw afspraak tot {config.cancelHours} uur vooraf zelf wijzigen of annuleren via uw persoonlijke koppeling.</p></div><label className="jb-checkbox"><input required type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} /><span>Ik heb mijn gegevens gecontroleerd en ga akkoord met de <Link to="/voorwaarden" target="_blank" rel="noopener">afspraakvoorwaarden</Link>.</span></label></form>}
-        <Message error>{error}</Message><div className="jb-booking-controls">{step > 0 ? <button type="button" className="jb-back-button" disabled={busy} onClick={() => changeStep(step - 1)}><ArrowLeft size={17} />Vorige</button> : <span />}{step === 3 ? <button key="confirm-booking" className="jb-button" type="submit" form="jb-confirm-form" disabled={busy || !agreed}>{busy ? <><LoaderCircle className="jb-spin" size={18} />Afspraak opslaan…</> : <>Afspraak bevestigen<Check size={18} /></>}</button> : step === 2 ? <button key="check-client" className="jb-button" type="submit" form="jb-client-form">Controleer uw afspraak<ArrowRight size={17} /></button> : <button key="next-booking-step" className="jb-button" type="button" disabled={step === 0 ? !service : !slot} onClick={advance}>Verder<ArrowRight size={17} /></button>}</div>
+        <Message error>{error}</Message><div className="jb-booking-controls">{step > 0 ? <button type="button" className="jb-back-button" disabled={busy} onClick={() => changeStep(step - 1)}><ArrowLeft size={17} />Vorige</button> : <span />}{step === 3 ? <button key="confirm-booking" className="jb-button" type="submit" form="jb-confirm-form" disabled={busy || !agreed || !service || !slot}>{busy ? <><LoaderCircle className="jb-spin" size={18} />Afspraak opslaan…</> : <>Afspraak bevestigen<Check size={18} /></>}</button> : step === 2 ? <button key="check-client" className="jb-button" type="submit" form="jb-client-form">Controleer uw afspraak<ArrowRight size={17} /></button> : <button key="next-booking-step" className="jb-button" type="button" disabled={step === 0 ? !service : !slot} onClick={advance}>Verder<ArrowRight size={17} /></button>}</div>
       </div>{step !== 3 && <BookingSummary service={service} slot={slot} />}</div>
     </>}
     <p className="jb-booking-help">Liever persoonlijk plannen? <a href={phoneHref(practice.phone)}>Bel {practice.phone}</a>.</p>
@@ -381,23 +398,36 @@ function ManageAppointment() {
   const [slot, setSlot] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const requests = useRef({ id: 0, controller: null, mutation: null });
   useEffect(() => {
-    if (!token) return;
-    let active = true;
-    setLoading(true); setError('');
-    api(`/api/public/appointment?token=${encodeURIComponent(token)}`).then(result => { if (active) setData(result); }).catch(e => { if (active) setError(e.message || 'Deze afspraak kan niet worden geopend.'); }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    const requestId = ++requests.current.id;
+    const controller = new AbortController();
+    requests.current.controller = controller;
+    const current = () => requests.current.id === requestId && !controller.signal.aborted;
+    setData(null); setAction(''); setSlot(null); setNotice(''); setError(''); setBusy(false); setLoading(!!token);
+    if (token) {
+      api(`/api/public/appointment?token=${encodeURIComponent(token)}`, { signal: controller.signal })
+        .then(result => { if (current()) setData(result); })
+        .catch(e => { if (current()) setError(e.message || 'Deze afspraak kan niet worden geopend.'); })
+        .finally(() => { if (current()) setLoading(false); });
+    }
+    return () => { requests.current.id++; controller.abort(); requests.current.mutation?.abort(); };
   }, [token]);
   async function saveAction() {
-    if (busy || (action === 'move' && !slot)) return;
+    if (busy || requests.current.mutation || !data || !token || (action === 'move' && !slot)) return;
+    const requestId = requests.current.id;
+    const controller = new AbortController();
+    requests.current.mutation = controller;
+    const current = () => requests.current.id === requestId && !controller.signal.aborted;
     setBusy(true); setError(''); setNotice('');
     try {
-      const result = await api('/api/public/appointment', { method: 'PATCH', body: { token, action, ...(action === 'move' ? { date: slot.date, startTime: slot.startTime } : {}) } });
-      setData(d => ({ ...d, appointment: result.appointment, canChange: action === 'cancel' ? false : d.canChange }));
+      const result = await api('/api/public/appointment', { method: 'PATCH', signal: controller.signal, body: { token, action, ...(action === 'move' ? { date: slot.date, startTime: slot.startTime } : {}) } });
+      if (!current()) return;
+      setData(d => d ? { ...d, appointment: result.appointment, canChange: action === 'cancel' ? false : d.canChange } : d);
       setNotice(action === 'cancel' ? 'Uw afspraak is geannuleerd.' : 'Uw afspraak is verplaatst naar het nieuwe moment.');
       setAction(''); setSlot(null);
-    } catch (e) { setError(e.message || 'De wijziging is niet opgeslagen. Uw bestaande afspraak blijft staan.'); }
-    finally { setBusy(false); }
+    } catch (e) { if (current()) setError(e.message || 'De wijziging is niet opgeslagen. Uw bestaande afspraak blijft staan.'); }
+    finally { if (requests.current.mutation === controller) requests.current.mutation = null; if (current()) setBusy(false); }
   }
   return <section className="jb-booking-page"><div className="jb-shell jb-manage-wrap"><p className="jb-eyebrow">Mijn afspraak</p><h1>{PAGE_META['/mijn-afspraak'][2]}</h1>{!token ? <div className="jb-soft-panel"><h2>Open uw persoonlijke afspraaklink.</h2><p>U vindt deze bij uw boekingsbevestiging. Daarmee kunt u uw afspraak bekijken en waar mogelijk wijzigen of annuleren.</p><p>Heeft u de link niet meer? <a href={phoneHref(practice.phone)}>Bel {practice.phone}</a>.</p></div> : loading ? <Busy label="Uw afspraak openen…" /> : <><Message error>{error}</Message>{data && <><Message>{notice}</Message>{data.appointment.status === 'cancelled' && <div className="jb-cancelled-state"><CalendarDays size={22} /><strong>Deze afspraak is geannuleerd.</strong></div>}<BookingSummary compact service={{ ...data.service, name: data.appointment.serviceName || data.service?.name, durationMinutes: data.appointment.durationMinutes, priceCents: data.appointment.priceCents }} slot={{ date: data.appointment.date, startTime: data.appointment.startTime }} />{data.canChange && data.appointment.status !== 'cancelled' && !action && <div className="jb-action-row"><button className="jb-button" onClick={() => { setAction('move'); setError(''); }}><CalendarDays size={17} />Afspraak verplaatsen</button><button className="jb-button jb-button-secondary" onClick={() => { setAction('cancel'); setError(''); }}>Afspraak annuleren</button></div>}{!data.canChange && data.appointment.status !== 'cancelled' && <Message>Online wijzigen is voor deze afspraak niet beschikbaar. Neem contact op via <a href={phoneHref(practice.phone)}>{practice.phone}</a>.</Message>}{action === 'move' && <div className="jb-manage-action"><h2>Kies uw nieuwe moment</h2><p>Uw bestaande afspraak blijft staan totdat de wijziging is opgeslagen.</p><DateTimePicker serviceId={data.appointment.serviceId || data.service?.id} value={slot} onChange={setSlot} advanceDays={config?.advanceDays || 90} /><div className="jb-action-row"><button className="jb-button" disabled={!slot || busy} onClick={saveAction}>{busy ? 'Wijziging opslaan…' : 'Verplaats mijn afspraak'}<ArrowRight size={17} /></button><button className="jb-text-button" disabled={busy} onClick={() => setAction('')}>Terug</button></div></div>}{action === 'cancel' && <div className="jb-manage-action"><h2>Wilt u deze afspraak annuleren?</h2><p>Na bevestigen komt het tijdstip weer beschikbaar. U kunt daarna een nieuwe afspraak maken.</p><div className="jb-action-row"><button className="jb-button" disabled={busy} onClick={saveAction}>{busy ? 'Annulering opslaan…' : 'Ja, annuleer mijn afspraak'}</button><button className="jb-text-button" disabled={busy} onClick={() => setAction('')}>Afspraak behouden</button></div></div>}{data.appointment.status !== 'cancelled' && !action && <button className="jb-inline-link jb-calendar-download" onClick={() => calendarDownload(data.appointment, practice)}><Download size={17} />Zet in mijn agenda</button>}{data.appointment.status === 'cancelled' && <ButtonLink>Een nieuwe afspraak maken</ButtonLink>}</>}</>}<p className="jb-booking-help">Een vraag over uw afspraak? <a href={phoneHref(practice.phone)}>Bel {practice.phone}</a>.</p></div></section>;
 }
@@ -409,7 +439,9 @@ export default function PublicApp() {
   const [config, setConfig] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const configRequests = useRef({ id: 0, controller: null, loaded: false });
   const pathname = normalizePath(location);
+  const previousPath = useRef(pathname);
   const navigate = useCallback(to => {
     window.history.pushState({}, '', canonicalPath(to));
     setLocation(window.location.pathname + window.location.search + window.location.hash);
@@ -420,11 +452,37 @@ export default function PublicApp() {
     window.addEventListener('popstate', pop); window.addEventListener('hashchange', pop);
     return () => { window.removeEventListener('popstate', pop); window.removeEventListener('hashchange', pop); };
   }, []);
-  const reload = useCallback(() => {
-    setLoading(true); setLoadError('');
-    api('/api/public/config').then(setConfig).catch(e => setLoadError(e.message || 'Gegevens zijn tijdelijk niet beschikbaar.')).finally(() => setLoading(false));
+  const reload = useCallback((options = {}) => {
+    const request = configRequests.current;
+    const requestId = ++request.id;
+    request.controller?.abort();
+    const controller = new AbortController();
+    request.controller = controller;
+    const background = options?.background === true && request.loaded;
+    const current = () => request.id === requestId && !controller.signal.aborted;
+    if (!background) { setLoading(true); setLoadError(''); }
+    api('/api/public/config', { signal: controller.signal })
+      .then(result => { if (current()) { request.loaded = true; setConfig(result); setLoadError(''); } })
+      .catch(e => { if (current() && !background) setLoadError(e.message || 'Gegevens zijn tijdelijk niet beschikbaar.'); })
+      .finally(() => { if (current()) setLoading(false); });
   }, []);
-  useEffect(reload, [reload]);
+  useEffect(() => {
+    reload();
+    const focus = () => { if (document.visibilityState !== 'hidden') reload({ background: true }); };
+    const visible = () => { if (document.visibilityState === 'visible') reload({ background: true }); };
+    window.addEventListener('focus', focus);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      window.removeEventListener('focus', focus);
+      document.removeEventListener('visibilitychange', visible);
+      configRequests.current.id++; configRequests.current.controller?.abort();
+    };
+  }, [reload]);
+  useEffect(() => {
+    const enteredBooking = pathname === '/afspraak' && previousPath.current !== pathname;
+    previousPath.current = pathname;
+    if (enteredBooking) reload({ background: true });
+  }, [pathname, reload]);
   useEffect(() => { applyPageMetadata(pathname, document); }, [pathname]);
   const practice = { ...PUBLIC_PRACTICE, ...(config?.practice || {}) };
   const value = { config, practice, loading, loadError, reload };
@@ -440,7 +498,7 @@ export default function PublicApp() {
     case '/privacy': page = <Policies privacy />; break;
     case '/voorwaarden': page = <Policies />; break;
     case '/afspraak': page = <Booking key={pathname} />; break;
-    case '/mijn-afspraak': page = <ManageAppointment />; break;
+    case '/mijn-afspraak': page = <ManageAppointment key={location.split('#')[1] || ''} />; break;
     default: page = <NotFound />;
   }
   return <RouterContext.Provider value={{ navigate, pathname, location }}><PracticeContext.Provider value={value}><div className="jb-public"><a className="jb-skip-link" href="#jb-main">Naar de inhoud</a><Header /><main id="jb-main">{page}</main><Footer />{pathname !== '/afspraak' && pathname !== '/mijn-afspraak' && <div className="jb-mobile-book"><Link to="/afspraak">Afspraak maken<ArrowUpRight size={18} /></Link></div>}</div></PracticeContext.Provider></RouterContext.Provider>;

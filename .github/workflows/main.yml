@@ -8,6 +8,7 @@ on:
       - feature/afronding-praktijk
       - feature/cloudflare-afronding
       - feature/lokale-seo-borne
+      - feature/boekingsroute-herstel
   pull_request:
     branches:
       - main
