@@ -67,7 +67,7 @@ Daarnaast staan de niet-geheime instellingen `APP_ENV` in `wrangler.jsonc` en `P
 
 1. Genereer op een vertrouwd apparaat een cryptografisch willekeurig token van minimaal 32 bytes, bijvoorbeeld met Node `crypto.randomBytes(32).toString('base64url')`. Bewaar het uitsluitend tijdelijk in een beveiligde kluis.
 2. Bereken SHA-256 over het volledige token en sla alleen de hex-hash op als `SETUP_TOKEN_HASH`.
-3. Zet `SETUP_EXPIRES_AT` expliciet op aanmaaktijd plus **24 uur**, in ISO-formaat. De huidige code neemt geen vaste vervaldatum aan wanneer deze instelling ontbreekt.
+3. Zet `SETUP_EXPIRES_AT` expliciet op aanmaaktijd plus **24 uur**, in ISO-formaat. De server weigert activering wanneer de vervaldatum ontbreekt, ongeldig is of verstreken is.
 4. Laat de eigenaar binnen die termijn openen: `https://joannebusscherpedicure.nl/beheer#setup=EENMALIG_TOKEN`. Dit voorbeeld bevat geen echt token. Gebruik het fragment `#setup=`, geen queryparameter.
 5. De eigenaar stelt zelf naam, e-mail en wachtwoord in. Het wachtwoord moet minimaal twaalf tekens bevatten. De interface verwijdert het fragment uit de adresbalk; de server staat setup alleen toe zolang nog geen beheeraccount bestaat.
 6. Verwijder daarna de setupvariabelen en het tijdelijke token uit de kluis. Voer een nieuwe normale aanmelding uit om toegang te controleren.
@@ -78,7 +78,7 @@ Een verlopen link kan alleen opnieuw worden uitgegeven zolang het beheeraccount 
 
 Resend-verzending vereist nog de juiste credentials en afzenderinstelling. Aanwezigheid van de code of een wachtrijbericht bewijst geen bezorgde e-mail. Zonder configuratie blijven afspraken bewaard en meldt de app dat de bevestiging nog niet is verstuurd. Controleer in beheer de berichtenwachtrij, foutstatus en de werkelijke ontvangst van een testbericht. Een PDF downloaden blijft mogelijk zonder e-mailkoppeling.
 
-Geef de preview een eigen `PUBLIC_ORIGIN` en gebruik uitsluitend afgesproken testontvangers. Anders kunnen gegenereerde beheerkoppelingen naar het productiedomein wijzen.
+De mailcode gebruikt achtereenvolgens `PUBLIC_ORIGIN`, Cloudflares `CF_PAGES_URL` en het productiedomein als basis-URL. Geef de preview een eigen `PUBLIC_ORIGIN` of controleer de automatisch beschikbare `CF_PAGES_URL`; neem de productie-instelling niet over. Gebruik uitsluitend afgesproken testontvangers en controleer de bestemming van de persoonlijke link.
 
 ## 4. Publicatie en scheduler
 

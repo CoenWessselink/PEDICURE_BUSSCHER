@@ -3,8 +3,34 @@
   "name": "pedicure-busscher",
   "pages_build_output_dir": "./dist",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "d1_databases": [{"binding":"DB","database_name":"joanne-praktijk-production","database_id":"2f255fc5-b6d1-444f-be1c-82189a116a1f","preview_database_id":"ff33c6da-6f72-4ef4-8d10-b0dce956be3f"}],
-  "vars": {"PUBLIC_ORIGIN":"https://joannebusscherpedicure.nl","APP_ENV":"production"},
-  "env": {"preview": {"d1_databases":[{"binding":"DB","database_name":"joanne-praktijk-preview","database_id":"ff33c6da-6f72-4ef4-8d10-b0dce956be3f"}],"vars":{"APP_ENV":"preview"}}}
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "joanne-praktijk-production",
+      "database_id": "2f255fc5-b6d1-444f-be1c-82189a116a1f",
+      "preview_database_id": "ff33c6da-6f72-4ef4-8d10-b0dce956be3f"
+    }
+  ],
+  "vars": {
+    "PUBLIC_ORIGIN": "https://joannebusscherpedicure.nl",
+    "APP_ENV": "production"
+  },
+  "env": {
+    "preview": {
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "joanne-praktijk-preview",
+          "database_id": "ff33c6da-6f72-4ef4-8d10-b0dce956be3f"
+        }
+      ],
+      "vars": {
+        "APP_ENV": "preview",
+        "PUBLIC_ORIGIN": ""
+      }
+    }
+  }
 }

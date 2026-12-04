@@ -17,7 +17,7 @@
 .a-app input:disabled,.a-app select:disabled{background:#f1f3f0;color:#7a867d}
 .a-app input[type=checkbox]{accent-color:var(--a-green);width:17px;height:17px;min-height:17px;padding:0;flex:0 0 17px;margin:2px 0 0}
 .a-app textarea{resize:vertical;min-height:78px}
-.a-app a{color:inherit}
+.a-app a,.a-auth a{color:inherit}
 .a-app small{font-size:12px}
 .a-muted{color:var(--a-muted)}
 .a-strong{font-weight:650}
