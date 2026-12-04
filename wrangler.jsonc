@@ -16,8 +16,16 @@
   ],
   "vars": {
     "PUBLIC_ORIGIN": "https://joannebusscherpedicure.nl",
-    "APP_ENV": "production"
+    "APP_ENV": "production",
+    "NODE_VERSION": "24",
+    "MAILER_READY": "false"
   },
+  "services": [
+    {
+      "binding": "MAILER",
+      "service": "joanne-praktijk-mail"
+    }
+  ],
   "env": {
     "preview": {
       "d1_databases": [
@@ -29,8 +37,11 @@
       ],
       "vars": {
         "APP_ENV": "preview",
-        "PUBLIC_ORIGIN": ""
-      }
+        "PUBLIC_ORIGIN": "",
+        "NODE_VERSION": "24",
+        "MAILER_READY": "false"
+      },
+      "services": []
     }
   }
 }

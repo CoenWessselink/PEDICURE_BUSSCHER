@@ -3,7 +3,7 @@ import {handleDomain,ensureSeed,getInvoiceDetail,DomainError} from './domain.js'
 import {invoicePDF} from './pdf.js';
 import {handleMail,dispatchOutbox,queueReminders,mailReady} from './mail.js';
 const version=typeof __BUILD_SHA__==='undefined'?'development':__BUILD_SHA__;
-function secure(response){const r=new Response(response.body,response);r.headers.set('X-Content-Type-Options','nosniff');r.headers.set('Referrer-Policy','no-referrer');r.headers.set('X-Frame-Options','DENY');r.headers.set('X-App-Version',version);r.headers.set('Cache-Control','no-store');r.headers.set('X-Robots-Tag','noindex, nofollow');return r;}
+function secure(response){const r=new Response(response.body,response);r.headers.set('X-Content-Type-Options','nosniff');r.headers.set('Strict-Transport-Security','max-age=2592000');r.headers.set('Referrer-Policy','no-referrer');r.headers.set('X-Frame-Options','DENY');r.headers.set('X-App-Version',version);r.headers.set('Cache-Control','no-store');r.headers.set('X-Robots-Tag','noindex, nofollow');return r;}
 async function boundedJSON(request){
  const reader=request.body?.getReader(),chunks=[];let size=0;
  if(reader){for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2_000_000){await reader.cancel();return json({error:'Het bestand is te groot. Gebruik maximaal 1 MB per import.'},413);}if(size<=1_000_000)chunks.push(value);}}

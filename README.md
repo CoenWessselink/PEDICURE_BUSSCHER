@@ -54,7 +54,7 @@ De build schrijft afzonderlijke publieke HTML-pagina's met bruikbare inhoud v√≥√
 | `server/domain.js`, `server/schema.sql` | Beschikbaarheid, afspraken, klanten, facturen, imports en bedrijfsgegevens. |
 | `server/auth.js`, `server/auth-schema.sql` | Eerste eigenaar, aanmelden, sessies en wachtwoord. |
 | `server/mail.js`, `server/mail-config.js`, `server/scheduler.js` | Verzendwachtrij, providerkeuze en herinneringen. |
-| `server/email-worker.js`, `wrangler.mail.jsonc` | Voorbereide private Cloudflare-maildienst, pas koppelen na domein- en plancontrole. |
+| `server/email-worker.js`, `wrangler.mail.jsonc` | Voorbereide private Cloudflare-maildienst, private Worker; vrijgave na domein- en plancontrole. |
 | `server/pdf.js`, `server/worker.js` | PDF-uitvoer, API-routing en toegangscontrole. |
 | `scripts/build.mjs` | Productiebundel, publieke HTML-pagina's en SEO-bestanden. |
 | `wrangler.jsonc`, `wrangler.scheduler.jsonc` | Cloudflare-applicatie en scheduler. |

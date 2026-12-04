@@ -2,6 +2,8 @@
 
 Technische handleiding voor de zelfstandige praktijkapp. Bron: de aanwezige configuratie en servercode; Cloudflare-documentatie geraadpleegd op 4 december 2026. Deze procedure is geen bewijs dat een back-up of herstelproef is uitgevoerd.
 
+Voor de actuele Cloudflare-afronding, buildinstellingen en korte publicatie-/terugzetprocedure: [Cloudflare-beheer](cloudflare-beheer.md).
+
 ## 1. Bestaande omgeving
 
 | Onderdeel | Configuratie |
@@ -13,12 +15,13 @@ Technische handleiding voor de zelfstandige praktijkapp. Bron: de aanwezige conf
 | Preview-D1 | `joanne-praktijk-preview` — `ff33c6da-6f72-4ef4-8d10-b0dce956be3f` |
 | Databasebinding | `DB`, per omgeving gescheiden in `wrangler.jsonc` |
 | Achtergrondtaken | Worker `joanne-praktijk-herinneringen`, configuratie `wrangler.scheduler.jsonc` |
-| Voorbereid native mailtransport | Private Worker `joanne-praktijk-mail`, configuratie `wrangler.mail.jsonc`; pas koppelen na providerconfiguratie |
+| Native mailtransport | Private Worker `joanne-praktijk-mail` is gepubliceerd; de bron koppelt productie via `MAILER`, met `MAILER_READY=false` tot domein- en plancontrole |
+| Canonieke domeinnaam | Worker `joanne-praktijk-domein`, configuratie `wrangler.redirect.jsonc`; `www` verwijst naar het hoofddomein |
 | Tijdzone afspraken | `Europe/Amsterdam` |
 
 React/Vite levert de publieke website en de beheerinterface. `scripts/build.mjs` bouwt elf HTML-routes, statische bestanden, SEO-metadata, beveiligingsheaders en `dist/_worker.js`. De Pages Worker handelt `/api/*` af; D1 bewaart de bedrijfsgegevens, authenticatie en berichtenwachtrij. De losse scheduler roept ieder kwartier `POST /api/internal/dispatch` aan. De mailadapter kan de private Cloudflare Worker of Resend gebruiken. Er is geen externe boekingsintegratie.
 
-**Huidige bewijsstatus, 4 december 2026:** e-mail is nog niet geconfigureerd. De eigenaar moet de eerste beheeractivatie nog afronden. De werkelijke werkuren, overname van bestaande afspraken en fiscale inrichting moeten nog worden bevestigd. Aanwezige broncode is geen bewijs dat deze praktijkvoorwaarden of providerinstellingen al gereed zijn; de publicatievoorwaarden blijven actief.
+**Huidige bewijsstatus, 4 december 2026:** mail is nog niet vrijgegeven. De private mail-Worker is gepubliceerd; de productie-servicebinding en `MAILER_READY=false` staan in de bron voor deze release en moeten na Pages-publicatie worden gecontroleerd. De automatische Pages-buildinstellingen zijn via de Cloudflare API bevestigd als `npm run build`, uitvoermap `dist` en Node.js 24. De productie-/previewdatabase-ID's en bestaande geheimvariabelen zijn daarbij ongewijzigd gebleven. De werkelijke werkuren, overname van bestaande afspraken en fiscale inrichting moeten door de eigenaar worden bevestigd. Deze infrastructuurcontrole bewijst geen volledige browsercontrole met het eigenaaraccount of werkende e-mailbezorging; de publicatievoorwaarden blijven actief.
 
 ## 2. Bouwen en schema initialiseren
 
@@ -98,14 +101,16 @@ Het voorbereide transport verstuurt vanaf `Joanne Busscher Pedicure <afspraken@j
 
 1. Controleer in het juiste Cloudflare-account dat `joannebusscherpedicure.nl` als **Email Sending**-domein actief is en dat SPF, DKIM en de bounce-records kloppen. De bestaande inkomende mailbox hoeft niet te worden vervangen.
 2. Bevestig **Workers Paid** voor verzending naar gewone klanten. Workers Free laat alleen vooraf geverifieerde accountbestemmingen toe. Een account-entitlement voor Email Sending bewijst dit betaalde plan niet.
-3. Publiceer pas na die providercontrole de aparte Worker met `npx wrangler deploy --config wrangler.mail.jsonc`. Voeg daarna in de bedoelde Pages-omgeving de servicebinding `MAILER` → `joanne-praktijk-mail` toe. Laat bestaande bindings en variabelen intact.
-4. Controleer de openstaande outbox vóór vrijgave. Zet vervolgens in diezelfde omgeving `MAILER_READY` op de string `true` en publiceer Pages opnieuw. Controleer met een afgesproken testontvanger de providerstatus, de werkelijke ontvangst, de antwoordbestemming en een PDF-bijlage.
+3. De aparte Worker is al privé gepubliceerd. `wrangler.jsonc` bevat voor productie de servicebinding `MAILER` → `joanne-praktijk-mail` en `MAILER_READY=false`; controleer deze binding na publicatie van deze Pages-release. Preview heeft geen mailbinding en blijft op `false`. Een noodzakelijke Worker-update kan met `npx wrangler deploy --config wrangler.mail.jsonc`, terwijl de vrijgavevlag op `false` blijft. Laat bestaande bindings en geheimen intact.
+4. Pas na geslaagde domein- én plancontrole: controleer de openstaande outbox, zet in de bedoelde productieconfiguratie `MAILER_READY` op de string `true` en publiceer Pages opnieuw. Houd bronconfiguratie en Cloudflare gelijk, zodat een volgende publicatie de vlag niet onverwacht terugzet. Controleer met een afgesproken testontvanger de providerstatus, de werkelijke ontvangst, de antwoordbestemming en een PDF-bijlage.
 
 De private `GET /health` van de mail-Worker controleert uitsluitend of zijn `EMAIL`-binding aanwezig is; dit verifieert geen domein, abonnement of bezorging. `POST /send` retourneert alleen `accepted` met een provider-ID na bevestiging door de provider. Acceptatie is geen bewijs van aankomst in de inbox. Zie [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/), [verzendlimieten en planvereisten](https://developers.cloudflare.com/email-service/platform/limits/) en [domeinconfiguratie](https://developers.cloudflare.com/email-service/configuration/domains/).
 
 ### Nog openstaande providerinrichting
 
-De read-only controle van 4 december 2026 gaf `email.sending.enabled=true` op accountniveau. De aanwezige Remote OAuth-sessie mist echter `email_sending:write` en `email_routing:write`; zowel `wrangler email sending list` als `settings` voor het domein mislukte met **Authentication error 10000**. Het Workers Paid-plan is niet bewezen. De geraadpleegde publieke DNS gaf geen records voor `cf-bounce` en de bijbehorende DKIM-selector. De actuele Pages-productie en -preview hadden geen mailprovider-variabelen of servicebinding.
+De eerdere read-only controle van 4 december 2026 gaf `email.sending.enabled=true` op accountniveau. De aanwezige Remote OAuth-sessie mist voor de benodigde Email Sending-controle de scope `email_sending:write`; zowel `wrangler email sending list` als `settings` voor het domein mislukte met **Authentication error 10000**. Email Routing-rechten zijn voor dit verzendtransport niet vereist. Het Workers Paid-plan is niet bewezen. De toen geraadpleegde publieke DNS gaf geen records voor `cf-bounce` en de bijbehorende DKIM-selector.
+
+Sinds die controle is `joanne-praktijk-mail` privé gepubliceerd. De bron bevat nu de productie-servicebinding en de expliciete vrijgavevlag `false`; preview blijft zonder mailbinding. De eerdere constatering dat Pages geen servicebinding had, beschrijft dus de eerdere live toestand, niet de bron van deze release. Controleer de effectieve binding na publicatie en verwar de aanwezigheid ervan niet met een geverifieerd verzenddomein of abonnement.
 
 Daarom blijft **mail niet geconfigureerd** en blijft `MAILER_READY=false` totdat de inrichting daadwerkelijk is bevestigd. De eigenaar kan het domein in het bestaande Cloudflare-dashboard onboarden en de planstatus bevestigen; er zijn tijdens het onderzoek geen mailrechten verruimd of betaalde wijzigingen uitgevoerd. Resend blijft een alternatief als een bestaand account met geverifieerd domein en passende API-sleutel beschikbaar komt.
 
@@ -123,7 +128,7 @@ De mailcode gebruikt achtereenvolgens `PUBLIC_ORIGIN`, Cloudflares `CF_PAGES_URL
 
 ## 4. Publicatie en scheduler
 
-Gebruik het bestaande Pages-project. Controleer dat de productiebranch van dat project `main` is voordat het productiecommando wordt gebruikt. Publiceer alleen de gebouwde uitvoer van de bedoelde commit.
+Gebruik het bestaande Pages-project. De automatische Pages-build is ingesteld op `npm run build`, uitvoermap `dist` en Node.js 24. De GitHub-workflow bouwt en test eveneens met Node 24, maar publiceert zelf niet. Controleer dat de productiebranch van Pages `main` is voordat het productiecommando wordt gebruikt. Publiceer alleen de gebouwde uitvoer van de bedoelde commit. Onderstaande opdrachten zijn de handmatige publicatieroute; registreer de automatische of handmatige deployment die daadwerkelijk wordt gebruikt.
 
 ```sh
 npx wrangler pages deploy dist --project-name pedicure-busscher --branch feature/zelfstandig-praktijkbeheer
@@ -146,7 +151,9 @@ npx wrangler secret put CRON_SECRET --config wrangler.scheduler.jsonc
 npx wrangler deploy --config wrangler.scheduler.jsonc
 ```
 
-Gebruik dezelfde geheime waarde als bij productie-Pages; zet die niet als letterlijk argument in de shellgeschiedenis. De ingestelde cron is `*/15 * * * *`. Cron draait in UTC; de app vertaalt afspraakmomenten naar Amsterdamse tijd. Controleer na publicatie de schedulerlog en de berichtenwachtrij. Cloudflare meldt dat wijzigingen aan crontriggers tot vijftien minuten kunnen doorwerken: [Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/).
+Gebruik dezelfde geheime waarde als bij productie-Pages; zet die niet als letterlijk argument in de shellgeschiedenis. De schedulerconfiguratie heeft `workers_dev: false`, `preview_urls: false` en geen publieke route. De ingestelde cron is `*/15 * * * *`. Cron draait in UTC; de app vertaalt afspraakmomenten naar Amsterdamse tijd. Controleer na publicatie de schedulerlog en de berichtenwachtrij. Cloudflare meldt dat wijzigingen aan crontriggers tot vijftien minuten kunnen doorwerken: [Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/).
+
+De afzonderlijke Worker `joanne-praktijk-domein` verwijst `www.joannebusscherpedicure.nl/*` met status 308 naar `https://joannebusscherpedicure.nl`, met behoud van pad en query. Publiceer wijzigingen met `npx wrangler deploy --config wrangler.redirect.jsonc`. De gegenereerde Pages-headers en API-code zetten HSTS op `max-age=2592000` (30 dagen), zonder `includeSubDomains` of preload. Controleer de effectieve redirects en headers na publicatie; bronconfiguratie alleen is geen live bewijs.
 
 **Online boeken blijft uit totdat** de echte werkuren zijn vastgelegd, bestaande afspraken zijn overgenomen/gecontroleerd en `scheduleConfirmed` plus `existingAgendaConfirmed` zijn bevestigd. Een behandeling met `needsReview` blijft niet online boekbaar. Facturen definitief maken vereist een bevestigde fiscale inrichting; `taxMode: unknown` blokkeert dit.
 

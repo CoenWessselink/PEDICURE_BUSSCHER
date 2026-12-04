@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "joanne-praktijk-domein",
+  "main": "server/domain-redirect.js",
+  "compatibility_date": "2026-12-04",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "www.joannebusscherpedicure.nl/*",
+      "zone_id": "c053c50e1ddd0289c368552a0bd84f2e"
+    }
+  ]
+}

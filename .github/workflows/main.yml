@@ -6,6 +6,7 @@ on:
       - main
       - feature/zelfstandig-praktijkbeheer
       - feature/afronding-praktijk
+      - feature/cloudflare-afronding
   pull_request:
     branches:
       - main
