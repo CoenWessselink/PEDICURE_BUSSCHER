@@ -7,6 +7,7 @@ on:
       - feature/zelfstandig-praktijkbeheer
       - feature/afronding-praktijk
       - feature/cloudflare-afronding
+      - feature/lokale-seo-borne
   pull_request:
     branches:
       - main

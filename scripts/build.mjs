@@ -3,28 +3,17 @@ import { build as bundle } from 'esbuild';
 import { readFile,writeFile,mkdir,cp } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { SITE_ORIGIN, PUBLIC_PRACTICE, PAGE_META, PRIVATE_PATHS, LOCAL_PAGE_PATH, LOCAL_COPY, LOCAL_FAQ, SOCIAL_IMAGE, SOCIAL_IMAGE_ALT, canonicalPath, canonicalUrl, pageSeo, structuredDataJson } from '../src/seo.js';
 await build();
 await cp('assets','dist/assets',{recursive:true});
 let sha=process.env.CF_PAGES_COMMIT_SHA||process.env.BUILD_SHA;
 if(!sha){try{sha=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();}catch{sha='local';}}
 await bundle({entryPoints:['server/worker.js'],outfile:'dist/_worker.js',bundle:true,format:'esm',target:'es2022',platform:'browser',minify:true,define:{__BUILD_SHA__:JSON.stringify(sha)},external:['cloudflare:workers','cloudflare:sockets']});
-const origin='https://joannebusscherpedicure.nl';
-const routes={
- '/':['Pedicure Borne | Joanne Busscher Pedicure','Persoonlijke voetverzorging bij Joanne Busscher in Borne. Bekijk behandelingen en tarieven en plan uw afspraak.','Voetverzorging met persoonlijke aandacht','Bij Joanne Busscher Pedicure in Borne staan uw voeten en uw comfort centraal. Maak kennis met de praktijk, bekijk de behandelingen en kies een passende afspraak.'],
- '/behandelingen':['Pedicurebehandelingen in Borne | Joanne Busscher','Bekijk de pedicurebehandelingen van Joanne Busscher in Borne. Eerste afspraak met intake, vervolgbehandeling en gerichte voetverzorging.','Een behandeling die bij u past','Een eerste afspraak met intake biedt ruimte voor kennismaken en de eerste behandeling. Voor bestaande klanten is er de vervolgbehandeling. Een deelbehandeling richt zich op een specifiek onderdeel.'],
- '/eerste-afspraak':['Uw eerste pedicureafspraak | Joanne Busscher Borne','Lees wat u kunt verwachten van uw eerste pedicureafspraak bij Joanne Busscher in Borne. Kies de intake en plan uw bezoek.','Uw eerste afspraak bij Joanne','Tijdens uw eerste afspraak is er extra tijd voor kennismaking en het bespreken van uw wensen. Kies bij het boeken de eerste behandeling met intake.'],
- '/tarieven':['Tarieven pedicure Borne | Joanne Busscher','Bekijk de actuele tarieven en behandeltijden van Joanne Busscher Pedicure. De prijs van uw afspraak is zichtbaar voordat u bevestigt.','Duidelijke behandelingen en tarieven','U controleert uw behandeling en totaalprijs voordat u een afspraak boekt. Bij het kiezen van uw behandeling ziet u de actuele prijs en gereserveerde tijd.'],
- '/over-joanne':['Over Joanne Busscher | Pedicure in Borne','Maak kennis met Joanne Busscher en haar persoonlijke aanpak voor voetverzorging in Borne.','Aandacht voor uw voeten, tijd voor u','Joanne Busscher biedt voetverzorging met persoonlijke aandacht in Borne. Een rustige behandeling en begrijpelijke uitleg staan centraal.'],
- '/contact':['Contact en route | Joanne Busscher Pedicure Borne','Neem contact op met Joanne Busscher Pedicure, Veldovenweg 17 in Borne. Telefoon 06-54331250.','Welkom in Borne','De praktijk is gevestigd aan Veldovenweg 17, 7621 GR Borne. Voor vragen kunt u bellen op 06-54331250 of e-mailen naar joannebusscher@live.nl.'],
- '/privacy':['Privacyverklaring | Joanne Busscher Pedicure','Lees hoe Joanne Busscher Pedicure omgaat met contactgegevens, afspraken en facturen.','Uw gegevens bij Joanne','Contactgegevens worden gebruikt om afspraken en de praktijkadministratie te verzorgen. U kunt vragen over uw gegevens stellen via joannebusscher@live.nl.'],
- '/voorwaarden':['Afspraken en voorwaarden | Joanne Busscher Pedicure','Praktische afspraken over boeken, wijzigen, annuleren en betalen bij Joanne Busscher Pedicure.','Heldere afspraken over uw bezoek','Controleer de behandeling, prijs, datum en tijd voordat u een afspraak bevestigt. De bevestiging vermeldt hoe u uw afspraak kunt bekijken, wijzigen of annuleren.'],
- '/afspraak':['Afspraak maken | Joanne Busscher Pedicure Borne','Plan uw pedicureafspraak bij Joanne Busscher in Borne. Kies behandeling, datum en tijd en bevestig uw afspraak.','Maak uw afspraak','Kies een behandeling en bekijk de beschikbare tijden. Vul uw contactgegevens in en controleer uw afspraak voordat u bevestigt.'],
- '/mijn-afspraak':['Mijn afspraak | Joanne Busscher Pedicure','Bekijk of wijzig uw afspraak via uw persoonlijke beveiligde koppeling.','Uw afspraak beheren','Gebruik de persoonlijke koppeling uit uw afspraakbevestiging om uw afspraak te bekijken of te wijzigen.'],
- '/beheer':['Praktijkbeheer | Joanne Busscher','Beveiligd praktijkbeheer voor Joanne Busscher Pedicure.','Praktijkbeheer','Meld u aan om uw agenda, klanten en facturen te beheren.'],
-};
+const origin=SITE_ORIGIN;
+const routes=PAGE_META;
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const privateRoutes = ['/beheer', '/mijn-afspraak'];
-const publicUrl = path => `${origin}${path === '/' ? '/' : path}`;
+const privateRoutes = PRIVATE_PATHS;
+const publicUrl = canonicalUrl;
 const contact = '<p>U vindt de praktijk aan <strong>Veldovenweg 17, 7621 GR Borne</strong>. Voor vragen kunt u bellen op <a href="tel:+31654331250">06-54331250</a> of mailen naar <a href="mailto:joannebusscher@live.nl">joannebusscher@live.nl</a>.</p>';
 const bookingLink = '<a class="jp-button" href="/afspraak">Maak een afspraak <span aria-hidden="true">↗</span></a>';
 const treatments = '<div class="jp-cards"><section><h2>Eerste afspraak met intake</h2><p>Een kennismaking en pedicurebehandeling, met ruimte om uw wensen te bespreken en de verzorging rustig door te nemen.</p><a href="/eerste-afspraak">Lees over uw eerste bezoek</a></section><section><h2>Pedicurebehandeling</h2><p>Een vervolgafspraak voor de verzorging van uw voeten. Bij het kiezen van uw behandeling ziet u de prijs en gereserveerde tijd.</p><a href="/afspraak?bezoek=vervolg">Plan een vervolgafspraak</a></section><section><h2>Deelbehandeling</h2><p>Gerichte verzorging van een onderdeel. Neem contact op om te bespreken welke afspraak daarvoor passend is.</p><a href="/contact">Overleg over een deelbehandeling</a></section></div>';
@@ -43,10 +32,17 @@ const detail = {
  '/mijn-afspraak': `<section class="jp-section"><h2>Uw persoonlijke koppeling</h2><p>U vindt de koppeling bij uw boekingsbevestiging. Daarmee kunt u uw afspraak bekijken en waar mogelijk wijzigen of annuleren. Behandel deze koppeling als privé.</p><p>Heeft u de link niet meer of wilt u een wijziging op korte termijn bespreken? Neem rechtstreeks contact op.</p>${contact}</section>`,
  '/beheer': `<section class="jp-section"><h2>Een afspraak maken?</h2><p>Als klant heeft u geen beheeraccount nodig. Maak uw afspraak via de website of gebruik de persoonlijke koppeling uit uw afspraakbevestiging.</p>${bookingLink}${contact}</section>`,
 };
+// Local information is shared with the visible React pages. Do not copy prices
+// or invent practice hours here: those are managed in the live administration.
+const localIntroduction = `<section class="jp-section"><h2>${esc(LOCAL_COPY.homeHeading)}</h2><p>${esc(LOCAL_COPY.homeIntro)}</p><p><a href="${canonicalPath(LOCAL_PAGE_PATH)}">Praktische informatie voor Borne en omgeving</a>.</p></section>`;
+detail['/'] += localIntroduction;
+detail['/contact'] += localIntroduction;
+detail[LOCAL_PAGE_PATH] = `<section class="jp-section"><h2>${esc(LOCAL_COPY.visitHeading)}</h2><p>${esc(LOCAL_COPY.visitText)}</p><p><a href="/behandelingen/">Bekijk de behandelingen</a> · <a href="/tarieven/">Bekijk de actuele tarieven</a> · <a href="/eerste-afspraak/">Bereid uw eerste bezoek voor</a></p></section><section class="jp-section"><h2>${esc(LOCAL_COPY.locationHeading)}</h2><p>${esc(LOCAL_COPY.locationText)}</p>${contact}<p><a href="https://www.google.com/maps/search/?api=1&amp;query=Veldovenweg%2017%207621%20GR%20Borne">Plan uw route naar de praktijk</a> · <a href="/contact/">Alle contactgegevens</a></p>${bookingLink}</section><section class="jp-section"><h2>Veelgestelde vragen over uw bezoek</h2>${LOCAL_FAQ.map(([q,a])=>`<section><h3>${esc(q)}</h3><p>${esc(a)}</p></section>`).join('')}</section>`;
+detail['/404'] = '<section class="jp-section"><h2>Waar kunnen we u mee helpen?</h2><p><a href="/">Naar de homepage</a> · <a href="/behandelingen/">Pedicurebehandelingen</a> · <a href="/contact/">Contact met Joanne</a></p></section>';
 const fallbackStyle = '<style id="jb-prerender-style">body{margin:0}#jb-prerender{font:15px/1.8 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#332e2b;background:#fffdfa;min-height:100vh}#jb-prerender *{box-sizing:border-box}#jb-prerender .jp-wrap{width:min(1120px,calc(100% - 48px));margin:auto}#jb-prerender a{color:#713a49;text-underline-offset:4px}#jb-prerender .jp-header{padding:24px 0;border-bottom:1px solid #e6ded6}#jb-prerender .jp-header .jp-wrap{display:flex;align-items:center;justify-content:space-between;gap:24px}#jb-prerender .jp-logo{display:block;width:240px;height:auto}#jb-prerender nav{display:flex;flex-wrap:wrap;gap:12px 24px;font-size:13px}#jb-prerender nav a{text-decoration:none}#jb-prerender nav a[aria-current=page]{text-decoration:underline}#jb-prerender main{padding:56px 0 64px}#jb-prerender .jp-eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#713a49;margin:0 0 16px}#jb-prerender h1,#jb-prerender h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;line-height:1.16;letter-spacing:-.03em}#jb-prerender h1{font-size:clamp(39px,5vw,65px);max-width:820px;margin:0 0 22px}#jb-prerender h2{font-size:31px;margin:0 0 17px}#jb-prerender p{max-width:780px;color:#756e66;margin:0 0 18px}#jb-prerender .jp-lead{font-size:17px;max-width:700px;margin-bottom:26px}#jb-prerender .jp-section{margin-top:42px}#jb-prerender .jp-button{display:inline-flex;align-items:center;gap:24px;padding:13px 22px;background:#713a49;color:white;border:1px solid #713a49;border-radius:5px;text-decoration:none;font-size:13px;font-weight:600;margin:6px 0 18px}#jb-prerender .jp-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:27px}#jb-prerender .jp-cards>section{padding:27px;border:1px solid #e6ded6;border-radius:8px;background:#faf7f2}#jb-prerender .jp-cards h2{font-size:25px}#jb-prerender .jp-cards p,#jb-prerender .jp-cards a{font-size:13px}#jb-prerender li{margin:9px 0;color:#756e66}#jb-prerender ul,#jb-prerender ol{padding-left:22px;max-width:780px}#jb-prerender address{font-style:normal;margin-bottom:18px}#jb-prerender .jp-footer{background:#f6f1ea;border-top:1px solid #e6ded6;padding:30px 0}#jb-prerender .jp-footer nav{margin-top:18px;font-size:12px}#jb-prerender .jp-footer p{font-size:12px;margin:0}#jb-prerender .jp-skip{position:fixed;top:-100px;left:15px;z-index:1000;background:white;padding:13px}#jb-prerender .jp-skip:focus{top:12px}#jb-prerender a:focus-visible{outline:3px solid #aa7788;outline-offset:4px}@media(max-width:700px){#jb-prerender .jp-header .jp-wrap{display:block}#jb-prerender .jp-logo{width:230px;margin-bottom:18px}#jb-prerender nav{gap:9px 18px;font-size:12px}#jb-prerender main{padding-top:37px}#jb-prerender .jp-lead{font-size:15px}#jb-prerender .jp-cards{grid-template-columns:1fr}#jb-prerender .jp-cards>section{padding:24px}#jb-prerender .jp-section{margin-top:32px}#jb-prerender p,#jb-prerender li{font-size:14px}#jb-prerender h2{font-size:28px}}</style>';
 function renderFallback(path, h1, copy) {
  const links = [['/','Home'],['/behandelingen','Behandelingen'],['/eerste-afspraak','Eerste afspraak'],['/tarieven','Tarieven'],['/over-joanne','Over Joanne'],['/contact','Contact'],['/afspraak','Afspraak maken']];
- return `<div id="jb-prerender"><a class="jp-skip" href="#jp-main">Naar de inhoud</a><header class="jp-header"><div class="jp-wrap"><a href="/" aria-label="Joanne Busscher Pedicure — home"><img class="jp-logo" src="/assets/logo-header-wide-520.webp" alt="Joanne Busscher Pedicure Borne" width="260" height="52" /></a><nav aria-label="Hoofdnavigatie">${links.map(([href,label])=>`<a href="${href}"${href===path?' aria-current="page"':''}>${label}</a>`).join('')}</nav></div></header><main id="jp-main" class="jp-wrap"><p class="jp-eyebrow">Joanne Busscher Pedicure · Borne</p><h1>${esc(h1)}</h1><p class="jp-lead">${esc(copy)}</p>${detail[path]}</main><footer class="jp-footer"><div class="jp-wrap"><p>Joanne Busscher Pedicure · Veldovenweg 17 · 7621 GR Borne</p><p><a href="tel:+31654331250">06-54331250</a> · <a href="mailto:joannebusscher@live.nl">joannebusscher@live.nl</a></p><nav aria-label="Overige informatie"><a href="/privacy">Privacyverklaring</a><a href="/voorwaarden">Afspraakvoorwaarden</a><a href="/contact">Contact</a><a href="/beheer" rel="nofollow">Beheer</a></nav></div></footer></div>`;
+ return `<div id="jb-prerender"><a class="jp-skip" href="#jp-main">Naar de inhoud</a><header class="jp-header"><div class="jp-wrap"><a href="/" aria-label="Joanne Busscher Pedicure — home"><img class="jp-logo" src="/assets/logo-header-wide-520.webp" alt="Joanne Busscher Pedicure Borne" width="260" height="52" /></a><nav aria-label="Hoofdnavigatie">${links.map(([href,label])=>`<a href="${href}"${href===path?' aria-current="page"':''}>${label}</a>`).join('')}</nav></div></header><main id="jp-main" class="jp-wrap"><p class="jp-eyebrow">Joanne Busscher Pedicure · Borne</p><h1>${esc(h1)}</h1><p class="jp-lead">${esc(copy)}</p>${detail[path]}</main><footer class="jp-footer"><div class="jp-wrap"><p>Joanne Busscher Pedicure · Veldovenweg 17 · 7621 GR Borne</p><p><a href="tel:+31654331250">06-54331250</a> · <a href="mailto:joannebusscher@live.nl">joannebusscher@live.nl</a></p><nav aria-label="Overige informatie"><a href="/privacy">Privacyverklaring</a><a href="/voorwaarden">Afspraakvoorwaarden</a><a href="/contact">Contact</a><a href="/pedicure-borne-omgeving/">Borne en omgeving</a><a href="/beheer" rel="nofollow">Beheer</a></nav></div></footer></div>`;
 }
 // Vite places module scripts in <head>; root replacement must not depend on
 // a script immediately following the element. Count nested divs instead.
@@ -76,48 +72,54 @@ function upsertMeta(html, attribute, key, content) {
 const template=await readFile('dist/index.html','utf8');
 const seenTitles=new Set(),seenDescriptions=new Set();
 const jsonLdHashes=new Set();
-for(const [path,[title,description,h1,copy]] of Object.entries(routes)){
+const outputPaths=[...Object.keys(routes), '/404'];
+for(const path of outputPaths){
+ const page=pageSeo(path);
+ const {title,description,heading:h1,intro:copy}=page;
  if(seenTitles.has(title)||seenDescriptions.has(description)) throw new Error(`Duplicate SEO metadata for ${path}.`);
  seenTitles.add(title);seenDescriptions.add(description);
  let html=template.replace(/<title\b[^>]*>[\s\S]*?<\/title>/i,`<title>${esc(title)}</title>`);
  html=upsertMeta(html,'name','description',description);
- html=upsertMeta(html,'name','robots',privateRoutes.includes(path)?'noindex,nofollow':'index,follow,max-image-preview:large');
- html=upsertMeta(html,'property','og:title',title);
- html=upsertMeta(html,'property','og:description',description);
- html=upsertMeta(html,'property','og:url',publicUrl(path));
- html=upsertMeta(html,'name','twitter:card','summary_large_image');
- html=upsertMeta(html,'name','twitter:title',title);
- html=upsertMeta(html,'name','twitter:description',description);
- html=upsertMeta(html,'name','twitter:image',`${origin}/assets/logo-wide-full-620.webp`);
+ html=upsertMeta(html,'name','robots',page.robots);
+ for(const [key,value] of Object.entries({'og:type':'website','og:locale':'nl_NL','og:site_name':PUBLIC_PRACTICE.name,'og:title':title,'og:description':description,'og:url':page.canonical,'og:image':SOCIAL_IMAGE,'og:image:alt':SOCIAL_IMAGE_ALT})) {
+  if(page.known) html=upsertMeta(html,'property',key,value);
+ }
+ for(const [key,value] of Object.entries({'twitter:card':'summary','twitter:title':title,'twitter:description':description,'twitter:image':SOCIAL_IMAGE,'twitter:image:alt':SOCIAL_IMAGE_ALT})) {
+  if(page.known) html=upsertMeta(html,'name',key,value);
+ }
+ if(!page.known) html=html.replace(/<meta\b[^>]*(?:property=["']og:|name=["']twitter:)[^>]*>/gi,'');
  let hasCanonical=false;
  html=html.replace(/<link\b[^>]*>/gi,tag=>{
   if(!/\brel\s*=\s*["']canonical["']/i.test(tag))return tag;
-  if(hasCanonical)return '';
-  hasCanonical=true;return `<link rel="canonical" href="${publicUrl(path)}"/>`;
+  if(hasCanonical||!page.canonical)return '';
+  hasCanonical=true;return `<link rel="canonical" href="${page.canonical}"/>`;
  });
- if(!hasCanonical)html=html.replace('</head>',`<link rel="canonical" href="${publicUrl(path)}"/></head>`);
+ if(!hasCanonical&&page.canonical)html=html.replace('</head>',`<link rel="canonical" href="${page.canonical}"/></head>`);
  html=replaceRootContents(html,renderFallback(path,h1,copy));
  html=html.replace(/<script\b[^>]*\btype\s*=\s*["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi,'');
  html=html.replace('</head>',`${fallbackStyle}</head>`);
- if(!privateRoutes.includes(path)){
-  const graph=[{'@type':'HealthAndBeautyBusiness','@id':`${origin}/#business`,name:'Joanne Busscher Pedicure',url:`${origin}/`,telephone:'+31654331250',email:'joannebusscher@live.nl',logo:`${origin}/assets/logo-wide-full-620.webp`,address:{'@type':'PostalAddress',streetAddress:'Veldovenweg 17',postalCode:'7621 GR',addressLocality:'Borne',addressCountry:'NL'}},{'@type':'WebSite','@id':`${origin}/#website`,url:`${origin}/`,name:'Joanne Busscher Pedicure',inLanguage:'nl-NL',publisher:{'@id':`${origin}/#business`}},{'@type':'WebPage','@id':`${publicUrl(path)}#webpage`,url:publicUrl(path),name:title,description,inLanguage:'nl-NL',isPartOf:{'@id':`${origin}/#website`},about:{'@id':`${origin}/#business`}}];
-  if(path!=='/')graph.push({'@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'Home',item:`${origin}/`},{'@type':'ListItem',position:2,name:h1,item:publicUrl(path)}]});
-  const ld={'@context':'https://schema.org','@graph':graph};
-  const json=JSON.stringify(ld).replace(/</g,'\\u003c');
+ const json=structuredDataJson(path);
+ if(json){
   jsonLdHashes.add(`'sha256-${createHash('sha256').update(json).digest('base64')}'`);
-  html=html.replace('</head>',`<script type="application/ld+json">${json}</script></head>`);
+  html=html.replace('</head>',`<script id="jb-structured-data" type="application/ld+json">${json}</script></head>`);
  }
+ // Let navigation point directly to Cloudflare's final document URLs.
+ html=html.replace(/href="(\/[^"<>]*)"/g,(_match,href)=>`href="${canonicalPath(href)}"`);
  if(!html.includes(`<h1>${esc(h1)}</h1>`)||!html.includes('id="jb-prerender"')||!html.includes('type="module"'))throw new Error(`Incomplete public page for ${path}.`);
  if(/boekingapp\.nl|\bsara\b/i.test(html))throw new Error(`Unexpected external booking reference in ${path}.`);
- const dir=path==='/'?'dist':`dist${path}`;await mkdir(dir,{recursive:true});await writeFile(`${dir}/index.html`,html);
+ if(path==='/404') await writeFile('dist/404.html',html);
+ else {
+  const dir=path==='/'?'dist':`dist${path}`;
+  await mkdir(dir,{recursive:true});await writeFile(`${dir}/index.html`,html);
+ }
 }
 const indexedRoutes=Object.keys(routes).filter(p=>!privateRoutes.includes(p));
 await writeFile('dist/sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexedRoutes.map(p=>`  <url><loc>${publicUrl(p)}</loc></url>`).join('\n')}\n</urlset>\n`);
 // Noindex entry pages remain crawlable so crawlers can see the directive.
 // Authentication, not robots rules, protects the underlying private records.
-await writeFile('dist/robots.txt',`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${origin}/sitemap.xml\n`);
+await writeFile('dist/robots.txt',`User-agent: *\nAllow: /\nAllow: /api/public/config$\nDisallow: /api/\nSitemap: ${origin}/sitemap.xml\n`);
 await writeFile('dist/_routes.json',JSON.stringify({version:1,include:['/api/*'],exclude:[]}));
 const csp=`default-src 'self'; script-src 'self' ${[...jsonLdHashes].join(' ')}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'`;
-await writeFile('dist/_headers',`/*\n  Content-Security-Policy: ${csp}\n  X-Content-Type-Options: nosniff\n  Strict-Transport-Security: max-age=2592000\n  Referrer-Policy: same-origin\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n/api/*\n  Cache-Control: no-store\n/beheer*\n  X-Robots-Tag: noindex, nofollow\n/mijn-afspraak*\n  X-Robots-Tag: noindex, nofollow\n`);
-await writeFile('dist/manifest.webmanifest',JSON.stringify({name:'Joanne Busscher Praktijk',short_name:'Joanne',start_url:'/beheer',display:'standalone',background_color:'#fbf8f6',theme_color:'#913c57',icons:[{src:'/assets/icon-192.png',sizes:'192x192',type:'image/png'},{src:'/assets/icon-512.png',sizes:'512x512',type:'image/png'}]}));
-console.log(`Built ${Object.keys(routes).length} prerendered pages, ${indexedRoutes.length} sitemap entries, booking, practice management and Worker (${sha.slice(0,12)}).`);
+await writeFile('dist/_headers',`/*\n  Content-Security-Policy: ${csp}\n  X-Content-Type-Options: nosniff\n  Strict-Transport-Security: max-age=2592000\n  Referrer-Policy: same-origin\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n/404.html\n  X-Robots-Tag: noindex, nofollow\n/api/*\n  Cache-Control: no-store\n/beheer*\n  X-Robots-Tag: noindex, nofollow\n/mijn-afspraak*\n  X-Robots-Tag: noindex, nofollow\n`);
+await writeFile('dist/manifest.webmanifest',JSON.stringify({name:'Joanne Busscher Praktijk',short_name:'Joanne',start_url:'/beheer/',display:'standalone',background_color:'#fbf8f6',theme_color:'#913c57',icons:[{src:'/assets/icon-192.png',sizes:'192x192',type:'image/png'},{src:'/assets/icon-512.png',sizes:'512x512',type:'image/png'}]}));
+console.log(`Built ${Object.keys(routes).length} prerendered pages, a real 404 page, ${indexedRoutes.length} sitemap entries, booking, practice management and Worker (${sha.slice(0,12)}).`);

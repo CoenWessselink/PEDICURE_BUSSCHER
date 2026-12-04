@@ -1,25 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ArrowLeft, ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CalendarDays, Clock3, Phone, Mail, MapPin, Menu, X, Heart, Footprints, ShieldCheck, Sparkles, CircleAlert, LoaderCircle, Download, CalendarPlus, ListChecks } from 'lucide-react';
 import { api, euros, today } from './api.js';
+import { PAGE_META, PUBLIC_PRACTICE, LOCAL_PAGE_PATH, LOCAL_COPY, LOCAL_FAQ, canonicalPath, normalizePath, legacyPublicPath, applyPageMetadata } from './seo.js';
 import './public.css';
 
 const RouterContext = createContext(null);
 const PracticeContext = createContext(null);
-const ROOT = 'https://joannebusscherpedicure.nl';
-const FALLBACK_PRACTICE = { name: 'Joanne Busscher Pedicure', address: 'Veldovenweg 17', postalCode: '7621 GR', city: 'Borne', phone: '06-54331250', email: 'joannebusscher@live.nl' };
 const NAV = [['/behandelingen', 'Behandelingen'], ['/eerste-afspraak', 'Eerste afspraak'], ['/tarieven', 'Tarieven'], ['/over-joanne', 'Over Joanne'], ['/contact', 'Contact']];
-const PAGE_META = {
-  '/': ['Pedicure Borne | Joanne Busscher Pedicure', 'Persoonlijke voetverzorging bij Joanne Busscher Pedicure in Borne. Bekijk behandelingen, tarieven en actuele beschikbaarheid en maak online een afspraak.'],
-  '/behandelingen': ['Pedicurebehandelingen in Borne | Joanne Busscher', 'Ontdek de pedicurebehandelingen van Joanne Busscher in Borne. Bekijk de behandeling, duur en prijs en plan een passend moment.'],
-  '/eerste-afspraak': ['Uw eerste pedicureafspraak | Joanne Busscher Borne', 'Voor het eerst bij Joanne Busscher Pedicure? Lees hoe uw eerste afspraak verloopt en boek een intake en pedicurebehandeling in Borne.'],
-  '/tarieven': ['Tarieven pedicure Borne | Joanne Busscher', 'Bekijk de actuele tarieven en behandelduur van Joanne Busscher Pedicure in Borne. Duidelijke prijzen voordat u een afspraak bevestigt.'],
-  '/over-joanne': ['Over Joanne | Joanne Busscher Pedicure Borne', 'Maak kennis met Joanne Busscher Pedicure in Borne. Persoonlijke aandacht, zorgvuldige voetverzorging en praktische uitleg voor thuis.'],
-  '/contact': ['Contact en route | Joanne Busscher Pedicure Borne', 'Neem contact op met Joanne Busscher Pedicure in Borne. Telefoon, e-mail, adres en route naar de praktijk.'],
-  '/afspraak': ['Online afspraak maken | Joanne Busscher Pedicure Borne', 'Kies uw behandeling en een beschikbaar moment. Maak eenvoudig online een afspraak bij Joanne Busscher Pedicure in Borne.'],
-  '/mijn-afspraak': ['Mijn afspraak | Joanne Busscher Pedicure', 'Bekijk en beheer uw pedicureafspraak via uw persoonlijke beveiligde koppeling.'],
-  '/privacy': ['Privacyverklaring | Joanne Busscher Pedicure', 'Lees hoe Joanne Busscher Pedicure omgaat met gegevens voor afspraken, klantcontact en facturatie.'],
-  '/voorwaarden': ['Afspraakvoorwaarden | Joanne Busscher Pedicure', 'Praktische afspraken over online boeken, wijzigen, annuleren en betalen bij Joanne Busscher Pedicure.'],
-};
 
 function dateLabel(date, options = {}) {
   if (!date) return '';
@@ -38,13 +25,20 @@ function whatsappHref(phone) {
 }
 function uuid() { return globalThis.crypto?.randomUUID?.() || `booking-${Date.now()}-${Math.random().toString(36).slice(2)}`; }
 
+function readPublicLocation() {
+  const migrated = legacyPublicPath(window.location.href);
+  if (migrated) window.history.replaceState(window.history.state, '', migrated);
+  return window.location.pathname + window.location.search + window.location.hash;
+}
+
 function Link({ to, children, onClick, ...props }) {
   const { navigate } = useContext(RouterContext);
-  return <a href={to} {...props} onClick={(event) => {
+  const href = canonicalPath(to);
+  return <a href={href} {...props} onClick={(event) => {
     onClick?.(event);
-    if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !props.target && to.startsWith('/')) {
+    if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !props.target && href.startsWith('/') && !href.startsWith('//')) {
       event.preventDefault();
-      navigate(to);
+      navigate(href);
     }
   }}>{children}</a>;
 }
@@ -91,16 +85,16 @@ function Footer() {
   return <footer className="jb-footer">
     <div className="jb-shell jb-footer-grid">
       <div className="jb-footer-intro"><Link to="/"><img src="/assets/logo-wide-full-620.webp" width="270" height="54" alt="Joanne Busscher Pedicure Borne" loading="lazy" /></Link><p>Persoonlijke aandacht.<br />Verzorgde voeten. Een prettig gevoel.</p></div>
-      <div><h2>De praktijk</h2>{NAV.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}</div>
+      <div><h2>De praktijk</h2>{NAV.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}<Link to={LOCAL_PAGE_PATH}>Borne en omgeving</Link></div>
       <div><h2>Contact</h2><a href={phoneHref(practice.phone)}>{practice.phone}</a><a href={`mailto:${practice.email}`}>{practice.email}</a><p>{practice.address}<br />{practice.postalCode} {practice.city}</p><p className="jb-muted">Behandeling op afspraak.</p></div>
-      <div className="jb-footer-action"><h2>Een moment voor uzelf</h2><p>Kies rustig een behandeling en bekijk welke momenten beschikbaar zijn.</p><ButtonLink /></div>
+      <div className="jb-footer-action"><h2>Een moment voor uzelf</h2><p>Bekijk de behandelingen en neem contact op om uw bezoek te plannen.</p><ButtonLink /></div>
     </div>
-    <div className="jb-shell jb-footer-bottom"><span>© {new Date().getFullYear()} Joanne Busscher Pedicure</span><div><Link to="/privacy">Privacy</Link><Link to="/voorwaarden">Afspraakvoorwaarden</Link><a href="/beheer">Beheer</a></div></div>
+    <div className="jb-shell jb-footer-bottom"><span>© {new Date().getFullYear()} Joanne Busscher Pedicure</span><div><Link to="/privacy">Privacy</Link><Link to="/voorwaarden">Afspraakvoorwaarden</Link><a href="/beheer/">Beheer</a></div></div>
   </footer>;
 }
 
 function BookingBanner() {
-  return <section className="jb-booking-banner"><div className="jb-shell jb-banner-inner"><div><p className="jb-eyebrow">Goed voor uw voeten</p><h2>Uw volgende afspraak<br /><em>begint hier.</em></h2></div><div><p>Bekijk de beschikbare momenten en plan uw bezoek op een tijd die bij u past.</p><ButtonLink /></div></div></section>;
+  return <section className="jb-booking-banner"><div className="jb-shell jb-banner-inner"><div><p className="jb-eyebrow">Goed voor uw voeten</p><h2>Uw volgende afspraak<br /><em>begint hier.</em></h2></div><div><p>Wilt u een afspraak maken? Bekijk de mogelijkheden of neem contact op om uw bezoek te bespreken.</p><ButtonLink /></div></div></section>;
 }
 
 function SectionHeading({ eyebrow, title, children, centered = false }) {
@@ -128,52 +122,87 @@ const FAQ_ITEMS = [
   ['Kan ik mijn afspraak veranderen?', 'Via de persoonlijke link bij uw bevestiging kunt u uw afspraak bekijken, verplaatsen of annuleren binnen de aangegeven termijn. Neem bij een wijziging op korte termijn telefonisch contact op.'],
   ['Wat als ik geen passend moment zie?', 'U kunt uw voorkeuren op de wachtlijst achterlaten of contact opnemen. Een plaats op de wachtlijst is nog geen afspraak.'],
 ];
-function FAQ({ title = 'Voor uw bezoek' }) {
-  return <section className="jb-section jb-faq-section"><div className="jb-shell jb-faq-layout"><SectionHeading eyebrow="Veelgestelde vragen" title={title}>Een paar praktische antwoorden, zodat u weet waar u aan toe bent.</SectionHeading><div className="jb-faq">{FAQ_ITEMS.map(([q, a]) => <details key={q}><summary>{q}<ChevronDown size={18} aria-hidden="true" /></summary><p>{a}</p></details>)}</div></div></section>;
+function FAQ({ title = 'Voor uw bezoek', items = FAQ_ITEMS }) {
+  return <section className="jb-section jb-faq-section"><div className="jb-shell jb-faq-layout"><SectionHeading eyebrow="Veelgestelde vragen" title={title}>Een paar praktische antwoorden, zodat u weet waar u aan toe bent.</SectionHeading><div className="jb-faq">{items.map(([q, a]) => <details key={q}><summary>{q}<ChevronDown size={18} aria-hidden="true" /></summary><p>{a}</p></details>)}</div></div></section>;
 }
 
 function Home() {
+  const { config } = useContext(PracticeContext);
+  const [heading, ...continuation] = PAGE_META['/'][2].split('. ');
+  const steps = config?.bookingEnabled
+    ? [['01', 'Kies uw behandeling', 'Bekijk vooraf de duur en de prijs.'], ['02', 'Kies uw moment', 'Bekijk de beschikbare dagen en tijden.'], ['03', 'Bevestig uw afspraak', 'Vul uw gegevens in en controleer uw keuze.']]
+    : [['01', 'Kies uw behandeling', 'Lees welke behandeling bij uw bezoek past.'], ['02', 'Neem contact op', 'Bel of mail Joanne om over een moment te overleggen.'], ['03', 'Bereid uw bezoek voor', 'Controleer de gemaakte afspraak en bekijk de route.']];
   return <>
-    <section className="jb-hero"><div className="jb-shell jb-hero-grid"><div className="jb-hero-copy"><p className="jb-eyebrow"><span />Joanne Busscher · Pedicure in Borne</p><h1>Even aandacht<br />voor <em>uw voeten.</em></h1><p className="jb-hero-lead">Zorgvuldige voetverzorging, persoonlijke aandacht en de tijd voor u. Welkom bij Joanne Busscher Pedicure.</p><div className="jb-hero-actions"><ButtonLink /><Link className="jb-inline-link" to="/behandelingen">Ontdek de behandelingen<ArrowRight size={16} /></Link></div><div className="jb-hero-notes"><span><Check size={15} />Online uw moment kiezen</span><span><Check size={15} />Ook voor uw eerste bezoek</span></div></div><figure className="jb-hero-photo"><img src="/assets/hero-praktijkruimte-960.webp" srcSet="/assets/hero-praktijkruimte-960.webp 960w, /assets/hero-praktijkruimte-1400.webp 1400w" sizes="(max-width: 760px) 100vw, 52vw" alt="Warm sfeerbeeld bij Joanne Busscher Pedicure" width="960" height="768" fetchPriority="high" /><figcaption>Sfeerbeeld</figcaption><div className="jb-photo-note"><Footprints size={23} aria-hidden="true" /><span>Met aandacht.<br /><strong>Van begin tot eind.</strong></span></div></figure></div></section>
+    <section className="jb-hero"><div className="jb-shell jb-hero-grid"><div className="jb-hero-copy"><p className="jb-eyebrow"><span />Joanne Busscher · Pedicure in Borne</p><h1>{heading}{continuation.length > 0 && <>. <em>{continuation.join('. ')}</em></>}</h1><p className="jb-hero-lead">{PAGE_META['/'][3]}</p><div className="jb-hero-actions"><ButtonLink /><Link className="jb-inline-link" to="/behandelingen">Ontdek de behandelingen<ArrowRight size={16} /></Link></div><div className="jb-hero-notes"><span><Check size={15} />{config?.bookingEnabled ? 'Online uw moment kiezen' : 'Behandeling op afspraak'}</span><span><Check size={15} />Ook voor uw eerste bezoek</span></div></div><figure className="jb-hero-photo"><img src="/assets/hero-praktijkruimte-960.webp" srcSet="/assets/hero-praktijkruimte-960.webp 960w, /assets/hero-praktijkruimte-1400.webp 1400w" sizes="(max-width: 760px) 100vw, 52vw" alt="Warm sfeerbeeld bij Joanne Busscher Pedicure" width="960" height="768" fetchPriority="high" /><figcaption>Sfeerbeeld</figcaption><div className="jb-photo-note"><Footprints size={23} aria-hidden="true" /><span>Met aandacht.<br /><strong>Van begin tot eind.</strong></span></div></figure></div></section>
     <div className="jb-trust-strip"><div className="jb-shell"><span><Heart size={18} />Persoonlijke aandacht</span><span><ListChecks size={18} />Heldere behandelingen en tarieven</span><span><MapPin size={18} />Dichtbij, in Borne</span></div></div>
     <section className="jb-section"><div className="jb-shell"><div className="jb-heading-row"><SectionHeading eyebrow="De behandelingen" title={<>Verzorging die<br /><em>bij u past.</em></>}>Een eerste bezoek of een vertrouwde vervolgafspraak: kies wat u nodig heeft.</SectionHeading><Link to="/behandelingen" className="jb-inline-link">Alle behandelingen<ArrowRight size={16} /></Link></div><ServiceCards limit={3} /></div></section>
     <section className="jb-section jb-first-visit"><div className="jb-shell jb-first-grid"><div className="jb-monogram" aria-hidden="true"><span>J<span>B</span></span><Footprints size={42} /></div><div><p className="jb-eyebrow">Aangenaam, Joanne</p><h2>Een rustig moment.<br /><em>Alle aandacht voor u.</em></h2><p>Voetverzorging begint met luisteren. Tijdens uw bezoek bespreken we uw wensen en nemen we de behandeling rustig door. U krijgt praktische uitleg voor de verzorging thuis.</p><p>Komt u voor het eerst? Daar maken we graag wat extra ruimte voor.</p><ButtonLink to="/eerste-afspraak" secondary>Zo gaat uw eerste bezoek</ButtonLink></div></div></section>
-    <section className="jb-section"><div className="jb-shell"><SectionHeading eyebrow="Eenvoudig geregeld" title="Uw afspraak, in een paar stappen." centered /><div className="jb-steps-grid">{[['01', 'Kies uw behandeling', 'Bekijk vooraf de duur en de prijs.'], ['02', 'Kies uw moment', 'U ziet de tijden die echt beschikbaar zijn.'], ['03', 'Bevestig uw afspraak', 'Vul uw gegevens in en controleer uw keuze.']].map(([n, h, p]) => <div key={n}><span>{n}</span><h3>{h}</h3><p>{p}</p></div>)}</div></div></section>
+    <section className="jb-section"><div className="jb-shell"><SectionHeading eyebrow="Eenvoudig geregeld" title="Uw afspraak, in een paar stappen." centered /><div className="jb-steps-grid">{steps.map(([n, h, p]) => <div key={n}><span>{n}</span><h3>{h}</h3><p>{p}</p></div>)}</div></div></section>
+    <section className="jb-section jb-local-home"><div className="jb-shell jb-local-home-grid"><div><SectionHeading eyebrow="Borne & omgeving" title={LOCAL_COPY.homeHeading}>{LOCAL_COPY.homeIntro}</SectionHeading><div className="jb-local-links"><Link className="jb-inline-link" to={LOCAL_PAGE_PATH}>Bereid uw bezoek aan Borne voor<ArrowRight size={16} aria-hidden="true" /></Link><Link className="jb-inline-link" to="/contact">Contact en route<ArrowRight size={16} aria-hidden="true" /></Link></div></div><LocalPracticeCard compact /></div></section>
     <FAQ /><BookingBanner />
+  </>;
+}
+
+function LocalPracticeCard({ compact = false }) {
+  const { practice } = useContext(PracticeContext);
+  const route = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${practice.address} ${practice.postalCode} ${practice.city}`)}`;
+  return <aside className="jb-location-card jb-local-location">
+    <MapPin size={30} aria-hidden="true" /><p className="jb-eyebrow">De praktijk in {practice.city}</p><h2>{practice.name}</h2>
+    <address>{practice.address}<br />{practice.postalCode} {practice.city}</address>
+    <a className="jb-button jb-button-secondary" href={route} target="_blank" rel="noreferrer">Route naar de praktijk<ArrowUpRight size={17} aria-hidden="true" /></a>
+    {!compact && <><hr /><h3>Overleg over uw afspraak</h3><p>Bel of mail Joanne met een vraag over een behandeling of om uw bezoek te plannen.</p></>}
+    <div className="jb-local-contact"><a className="jb-inline-link" href={phoneHref(practice.phone)}><Phone size={16} aria-hidden="true" />{practice.phone}</a>{!compact && <a className="jb-inline-link" href={`mailto:${practice.email}`}><Mail size={16} aria-hidden="true" />{practice.email}</a>}</div>
+    {!compact && <ButtonLink>Afspraak maken</ButtonLink>}
+  </aside>;
+}
+
+function LocalArea() {
+  return <>
+    <PageIntro eyebrow="Borne & omgeving" title={PAGE_META[LOCAL_PAGE_PATH][2]}>{LOCAL_COPY.regionIntro}</PageIntro>
+    <section className="jb-section jb-section-topless"><div className="jb-shell jb-detail-grid">
+      <article className="jb-editorial jb-local-editorial">
+        <section aria-labelledby="local-treatment"><h2 id="local-treatment">{LOCAL_COPY.visitHeading}</h2><p>{LOCAL_COPY.visitText}</p><div className="jb-local-links"><Link className="jb-inline-link" to="/behandelingen">Bekijk de behandelingen<ArrowRight size={16} aria-hidden="true" /></Link><Link className="jb-inline-link" to="/tarieven">Bekijk de tarieven<ArrowRight size={16} aria-hidden="true" /></Link></div></section>
+        <section aria-labelledby="local-first-visit"><h2 id="local-first-visit">Voor het eerst bij Joanne?</h2><p>Lees vooraf hoe uw eerste afspraak verloopt. Tijdens uw bezoek is er tijd om kennis te maken, uw wensen te bespreken en de behandeling door te nemen. Heeft u een vraag over de voorbereiding? Neem gerust contact op.</p><Link className="jb-inline-link" to="/eerste-afspraak">Zo gaat uw eerste bezoek<ArrowRight size={16} aria-hidden="true" /></Link></section>
+        <section aria-labelledby="local-location"><h2 id="local-location">{LOCAL_COPY.locationHeading}</h2><p>{LOCAL_COPY.locationText}</p><Link className="jb-inline-link" to="/contact">Contact en route<ArrowRight size={16} aria-hidden="true" /></Link></section>
+      </article>
+      <LocalPracticeCard />
+    </div></section>
+    <FAQ title="Vragen over uw bezoek aan Borne" items={LOCAL_FAQ} />
+    <BookingBanner />
   </>;
 }
 
 function PageIntro({ eyebrow, title, children }) { return <section className="jb-page-intro"><div className="jb-shell"><p className="jb-eyebrow">{eyebrow}</p><h1>{title}</h1>{children && <p>{children}</p>}</div></section>; }
 
 function Treatments() {
-  return <><PageIntro eyebrow="De behandelingen" title={<>Een goed gevoel<br /><em>begint bij uw voeten.</em></>}>Bekijk welke behandeling past bij uw bezoek. De duur en actuele prijs staan er direct bij.</PageIntro><section className="jb-section jb-section-topless"><div className="jb-shell"><ServiceCards /><div className="jb-soft-panel jb-split-panel"><div><h2>Twijfelt u over uw keuze?</h2><p>Neem gerust contact op. Samen kijken we welke afspraak passend is. Medische vragen of bijzonderheden bespreekt u rechtstreeks met Joanne.</p></div><ButtonLink to="/contact" secondary>Neem contact op</ButtonLink></div></div></section><FAQ /><BookingBanner /></>;
+  return <><PageIntro eyebrow="De behandelingen" title={PAGE_META['/behandelingen'][2]}>{PAGE_META['/behandelingen'][3]}</PageIntro><section className="jb-section jb-section-topless"><div className="jb-shell"><ServiceCards /><div className="jb-soft-panel jb-split-panel"><div><h2>Twijfelt u over uw keuze?</h2><p>Neem gerust contact op. Samen kijken we welke afspraak passend is. Medische vragen of bijzonderheden bespreekt u rechtstreeks met Joanne.</p></div><ButtonLink to="/contact" secondary>Neem contact op</ButtonLink></div></div></section><FAQ /><BookingBanner /></>;
 }
 
 function FirstVisit() {
   const { config } = useContext(PracticeContext);
   const intake = config?.services?.find(s => s.firstVisit && s.active !== false);
-  return <><PageIntro eyebrow="Uw eerste bezoek" title={<>Fijn dat u er bent.<br /><em>Dit kunt u verwachten.</em></>}>We beginnen met kennismaken en bespreken wat uw voeten nodig hebben. U hoeft vooraf geen ingewikkelde vragenlijst in te vullen.</PageIntro><section className="jb-section jb-section-topless"><div className="jb-shell jb-detail-grid"><div className="jb-editorial"><h2>Ruimte voor een goede start</h2><p>Bij uw eerste afspraak is er tijd voor uw wensen, de verzorging van uw voeten en uitleg over de behandeling. Geef bijzonderheden die relevant zijn voor de behandeling persoonlijk aan Joanne door.</p><ol className="jb-editorial-steps"><li><span>1</span><div><h3>Kennismaken</h3><p>We bespreken uw wensen en hoe uw voeten aanvoelen.</p></div></li><li><span>2</span><div><h3>De behandeling</h3><p>Joanne bekijkt uw voeten en bespreekt welke verzorging passend is.</p></div></li><li><span>3</span><div><h3>Advies voor thuis</h3><p>U krijgt praktische uitleg en kunt direct een vervolgafspraak plannen.</p></div></li></ol><h2>Voorbereiden op uw afspraak</h2><p>Kom op het afgesproken tijdstip en neem eventuele relevante informatie mee. Heeft u een vraag over uw voeten of twijfelt u of een behandeling geschikt is? Neem vooraf even contact op.</p></div><aside className="jb-detail-card"><Heart size={30} aria-hidden="true" /><p className="jb-eyebrow">Voor het eerst</p><h2>{intake?.name || 'Uw eerste afspraak'}</h2>{intake && <div className="jb-detail-price"><span><Clock3 size={16} />{intake.durationMinutes} minuten</span><strong>{euros(intake.priceCents)}</strong></div>}<p>Kies bij het boeken voor uw eerste bezoek. Zo wordt de juiste tijd voor u gereserveerd.</p><ButtonLink to={intake ? `/afspraak?behandeling=${encodeURIComponent(intake.id)}&bezoek=eerste` : '/afspraak?bezoek=eerste'}>Plan uw eerste bezoek</ButtonLink><Link to="/contact" className="jb-inline-link">Eerst een vraag stellen<ArrowRight size={15} /></Link></aside></div></section><BookingBanner /></>;
+  return <><PageIntro eyebrow="Uw eerste bezoek" title={PAGE_META['/eerste-afspraak'][2]}>{PAGE_META['/eerste-afspraak'][3]}</PageIntro><section className="jb-section jb-section-topless"><div className="jb-shell jb-detail-grid"><div className="jb-editorial"><h2>Ruimte voor een goede start</h2><p>Bij uw eerste afspraak is er tijd voor uw wensen, de verzorging van uw voeten en uitleg over de behandeling. Geef bijzonderheden die relevant zijn voor de behandeling persoonlijk aan Joanne door.</p><ol className="jb-editorial-steps"><li><span>1</span><div><h3>Kennismaken</h3><p>We bespreken uw wensen en hoe uw voeten aanvoelen.</p></div></li><li><span>2</span><div><h3>De behandeling</h3><p>Joanne bekijkt uw voeten en bespreekt welke verzorging passend is.</p></div></li><li><span>3</span><div><h3>Advies voor thuis</h3><p>U krijgt praktische uitleg en kunt direct een vervolgafspraak plannen.</p></div></li></ol><h2>Voorbereiden op uw afspraak</h2><p>Kom op het afgesproken tijdstip en neem eventuele relevante informatie mee. Heeft u een vraag over uw voeten of twijfelt u of een behandeling geschikt is? Neem vooraf even contact op.</p></div><aside className="jb-detail-card"><Heart size={30} aria-hidden="true" /><p className="jb-eyebrow">Voor het eerst</p><h2>{intake?.name || 'Uw eerste afspraak'}</h2>{intake && <div className="jb-detail-price"><span><Clock3 size={16} />{intake.durationMinutes} minuten</span><strong>{euros(intake.priceCents)}</strong></div>}<p>Kies bij het boeken voor uw eerste bezoek. Zo wordt de juiste tijd voor u gereserveerd.</p><ButtonLink to={intake ? `/afspraak?behandeling=${encodeURIComponent(intake.id)}&bezoek=eerste` : '/afspraak?bezoek=eerste'}>Plan uw eerste bezoek</ButtonLink><Link to="/contact" className="jb-inline-link">Eerst een vraag stellen<ArrowRight size={15} /></Link></aside></div></section><BookingBanner /></>;
 }
 
 function Pricing() {
   const { config, loading, loadError, reload } = useContext(PracticeContext);
   const services = config?.services?.filter(s => s.active !== false) || [];
-  return <><PageIntro eyebrow="Tarieven" title={<>Duidelijk vooraf.<br /><em>Prettig geregeld.</em></>}>Dit zijn de actuele prijzen voor de aangeboden behandelingen. U controleert uw behandeling en totaalprijs voordat u boekt.</PageIntro><section className="jb-section jb-section-topless"><div className="jb-shell jb-narrow">{loading ? <Busy /> : loadError ? <Message error>De actuele tarieven zijn tijdelijk niet beschikbaar. <button className="jb-text-button" onClick={reload}>Opnieuw laden</button></Message> : <div className="jb-pricing-table"><div className="jb-price-header"><span>Behandeling</span><span>Duur</span><span>Prijs</span><span className="jb-sr-only">Boeken</span></div>{services.map(s => <div className="jb-price-row" key={s.id}><div><h2>{s.name}</h2><p>{s.description}</p></div><span className="jb-price-duration">{s.needsReview ? 'In overleg' : `${s.durationMinutes} min.`}</span><strong>{euros(s.priceCents)}</strong><Link to={s.onlineBookable && !s.needsReview ? `/afspraak?behandeling=${encodeURIComponent(s.id)}&bezoek=${s.firstVisit ? 'eerste' : 'vervolg'}` : '/contact'} className="jb-price-action" aria-label={`${s.onlineBookable && !s.needsReview ? 'Boek' : 'Vraag naar'} ${s.name}`}><ArrowUpRight size={21} /></Link></div>)}</div>}<p className="jb-fineprint">De getoonde bedragen zijn klantprijzen. Aanvullende handelingen worden eerst met u besproken.</p><div className="jb-soft-panel"><h2>Vragen over een behandeling?</h2><p>We helpen u graag bij het kiezen van een passende afspraak.</p><Link to="/contact" className="jb-inline-link">Neem contact op<ArrowRight size={16} /></Link></div></div></section><BookingBanner /></>;
+  return <><PageIntro eyebrow="Tarieven" title={PAGE_META['/tarieven'][2]}>{PAGE_META['/tarieven'][3]}</PageIntro><section className="jb-section jb-section-topless"><div className="jb-shell jb-narrow">{loading ? <Busy /> : loadError ? <Message error>De actuele tarieven zijn tijdelijk niet beschikbaar. <button className="jb-text-button" onClick={reload}>Opnieuw laden</button></Message> : <div className="jb-pricing-table"><div className="jb-price-header"><span>Behandeling</span><span>Duur</span><span>Prijs</span><span className="jb-sr-only">Boeken</span></div>{services.map(s => <div className="jb-price-row" key={s.id}><div><h2>{s.name}</h2><p>{s.description}</p></div><span className="jb-price-duration">{s.needsReview ? 'In overleg' : `${s.durationMinutes} min.`}</span><strong>{euros(s.priceCents)}</strong><Link to={s.onlineBookable && !s.needsReview ? `/afspraak?behandeling=${encodeURIComponent(s.id)}&bezoek=${s.firstVisit ? 'eerste' : 'vervolg'}` : '/contact'} className="jb-price-action" aria-label={`${s.onlineBookable && !s.needsReview ? 'Boek' : 'Vraag naar'} ${s.name}`}><ArrowUpRight size={21} /></Link></div>)}</div>}<p className="jb-fineprint">De getoonde bedragen zijn klantprijzen. Aanvullende handelingen worden eerst met u besproken.</p><div className="jb-soft-panel"><h2>Vragen over een behandeling?</h2><p>We helpen u graag bij het kiezen van een passende afspraak.</p><Link to="/contact" className="jb-inline-link">Neem contact op<ArrowRight size={16} /></Link></div></div></section><BookingBanner /></>;
 }
 
 function About() {
-  return <><PageIntro eyebrow="Over Joanne" title={<>Persoonlijk contact.<br /><em>Zorgvuldige verzorging.</em></>}>Welkom bij Joanne Busscher Pedicure in Borne.</PageIntro><section className="jb-section jb-section-topless"><div className="jb-shell jb-about-grid"><figure className="jb-about-photo"><img src="/assets/hero-praktijkruimte-960.webp" alt="Sfeerbeeld bij Joanne Busscher Pedicure" width="960" height="768" loading="lazy" /><figcaption>Sfeerbeeld</figcaption></figure><div className="jb-editorial"><h2>Hallo, ik ben Joanne.</h2><p>Ik bied voetverzorging met persoonlijke aandacht. Tijdens uw afspraak is er ruimte voor uw vragen en de verzorging die bij u past.</p><p>Ik vind het prettig dat u weet wat er gebeurt. Daarom bespreken we uw wensen en de behandeling en krijgt u uitleg voor de verzorging thuis.</p><div className="jb-values"><div><Heart size={21} /><span><strong>Aandacht voor u</strong>Ruimte voor uw wensen en vragen.</span></div><div><Footprints size={21} /><span><strong>Zorgvuldige voetverzorging</strong>Een behandeling die we samen bespreken.</span></div><div><MapPin size={21} /><span><strong>In Borne</strong>Een vaste plek voor uw pedicureafspraak.</span></div></div><ButtonLink /></div></div></section><BookingBanner /></>;
+  return <><PageIntro eyebrow="Over Joanne" title={PAGE_META['/over-joanne'][2]}>{PAGE_META['/over-joanne'][3]}</PageIntro><section className="jb-section jb-section-topless"><div className="jb-shell jb-about-grid"><figure className="jb-about-photo"><img src="/assets/hero-praktijkruimte-960.webp" alt="Sfeerbeeld bij Joanne Busscher Pedicure" width="960" height="768" loading="lazy" /><figcaption>Sfeerbeeld</figcaption></figure><div className="jb-editorial"><h2>Hallo, ik ben Joanne.</h2><p>Ik bied voetverzorging met persoonlijke aandacht. Tijdens uw afspraak is er ruimte voor uw vragen en de verzorging die bij u past.</p><p>Ik vind het prettig dat u weet wat er gebeurt. Daarom bespreken we uw wensen en de behandeling en krijgt u uitleg voor de verzorging thuis.</p><div className="jb-values"><div><Heart size={21} /><span><strong>Aandacht voor u</strong>Ruimte voor uw wensen en vragen.</span></div><div><Footprints size={21} /><span><strong>Zorgvuldige voetverzorging</strong>Een behandeling die we samen bespreken.</span></div><div><MapPin size={21} /><span><strong>In Borne</strong>Een vaste plek voor uw pedicureafspraak.</span></div></div><ButtonLink /></div></div></section><BookingBanner /></>;
 }
 
 function Contact() {
-  const { practice } = useContext(PracticeContext);
+  const { practice, config } = useContext(PracticeContext);
   const route = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${practice.address} ${practice.postalCode} ${practice.city}`)}`;
-  return <><PageIntro eyebrow="Contact & route" title={<>Een vraag?<br /><em>Neem gerust contact op.</em></>}>Een afspraak maakt u eenvoudig online. Voor overleg of een praktische vraag kunt u bellen, WhatsApp gebruiken of mailen.</PageIntro><section className="jb-section jb-section-topless"><div className="jb-shell jb-contact-grid"><div className="jb-contact-list"><a href={phoneHref(practice.phone)}><span className="jb-contact-icon"><Phone size={23} /></span><span><small>Bellen</small><strong>{practice.phone}</strong><span>Voor vragen en overleg over uw afspraak</span></span><ArrowUpRight size={21} /></a><a href={whatsappHref(practice.phone)} target="_blank" rel="noreferrer"><span className="jb-contact-icon"><Mail size={23} /></span><span><small>WhatsApp</small><strong>Stuur een bericht</strong><span>Voor een korte praktische vraag</span></span><ArrowUpRight size={21} /></a><a href={`mailto:${practice.email}`}><span className="jb-contact-icon"><Mail size={23} /></span><span><small>E-mail</small><strong>{practice.email}</strong><span>Wij lezen uw bericht zodra dat mogelijk is</span></span><ArrowUpRight size={21} /></a></div><div className="jb-location-card"><MapPin size={30} aria-hidden="true" /><p className="jb-eyebrow">De praktijk</p><h2>{practice.name}</h2><p>{practice.address}<br />{practice.postalCode} {practice.city}</p><a className="jb-button jb-button-secondary" href={route} target="_blank" rel="noreferrer">Route plannen<ArrowUpRight size={17} /></a><hr /><h3>Op afspraak</h3><p>Bekijk bij het online boeken welke dagen en tijden beschikbaar zijn.</p><Link to="/afspraak" className="jb-inline-link">Bekijk beschikbaarheid<ArrowRight size={16} /></Link></div></div><div className="jb-shell"><p className="jb-fineprint jb-contact-note">Deel via gewone e-mail of WhatsApp alleen praktische informatie. Bijzonderheden over uw gezondheid kunt u rechtstreeks met Joanne bespreken.</p></div></section><FAQ /></>;
+  return <><PageIntro eyebrow="Contact & route" title={PAGE_META['/contact'][2]}>{PAGE_META['/contact'][3]}</PageIntro><section className="jb-section jb-section-topless"><div className="jb-shell jb-contact-grid"><div className="jb-contact-list"><a href={phoneHref(practice.phone)}><span className="jb-contact-icon"><Phone size={23} /></span><span><small>Bellen</small><strong>{practice.phone}</strong><span>Voor vragen en overleg over uw afspraak</span></span><ArrowUpRight size={21} /></a><a href={whatsappHref(practice.phone)} target="_blank" rel="noreferrer"><span className="jb-contact-icon"><Mail size={23} /></span><span><small>WhatsApp</small><strong>Stuur een bericht</strong><span>Voor een korte praktische vraag</span></span><ArrowUpRight size={21} /></a><a href={`mailto:${practice.email}`}><span className="jb-contact-icon"><Mail size={23} /></span><span><small>E-mail</small><strong>{practice.email}</strong><span>Wij lezen uw bericht zodra dat mogelijk is</span></span><ArrowUpRight size={21} /></a></div><div className="jb-location-card"><MapPin size={30} aria-hidden="true" /><p className="jb-eyebrow">De praktijk</p><h2>{practice.name}</h2><p>{practice.address}<br />{practice.postalCode} {practice.city}</p><a className="jb-button jb-button-secondary" href={route} target="_blank" rel="noreferrer">Route plannen<ArrowUpRight size={17} /></a><hr /><h3>Op afspraak</h3><p>{config?.bookingEnabled ? 'Bekijk bij het online boeken welke dagen en tijden beschikbaar zijn.' : 'Neem contact op om een datum en tijd af te spreken.'}</p><Link to="/afspraak" className="jb-inline-link">Afspraak maken<ArrowRight size={16} /></Link></div></div><div className="jb-shell"><p className="jb-fineprint jb-contact-note">Deel via gewone e-mail of WhatsApp alleen praktische informatie. Bijzonderheden over uw gezondheid kunt u rechtstreeks met Joanne bespreken.</p><div className="jb-soft-panel jb-split-panel"><div><h2>Komt u uit de omgeving?</h2><p>{LOCAL_COPY.homeIntro}</p></div><ButtonLink to={LOCAL_PAGE_PATH} secondary>Borne en omgeving</ButtonLink></div></div></section><FAQ /></>;
 }
 
 function Policies({ privacy }) {
   const { practice, config } = useContext(PracticeContext);
-  return <><PageIntro eyebrow="Goed om te weten" title={privacy ? 'Uw gegevens, zorgvuldig behandeld.' : 'Praktische afspraakvoorwaarden.'}>{privacy ? 'U moet weten welke informatie voor een afspraak en de administratie wordt gebruikt.' : 'Duidelijke afspraken over boeken, wijzigen en uw bezoek.'}</PageIntro><section className="jb-section jb-section-topless"><article className="jb-shell jb-policy">
+  return <><PageIntro eyebrow="Goed om te weten" title={PAGE_META[privacy ? '/privacy' : '/voorwaarden'][2]}>{PAGE_META[privacy ? '/privacy' : '/voorwaarden'][3]}</PageIntro><section className="jb-section jb-section-topless"><article className="jb-shell jb-policy">
     {privacy ? <>
       <h2>Wie uw gegevens gebruikt</h2><p>{practice.name}, gevestigd aan {practice.address}, {practice.postalCode} {practice.city}, gebruikt uw gegevens voor de afspraken en administratie van de praktijk. Voor vragen kunt u mailen naar <a href={`mailto:${practice.email}`}>{practice.email}</a>.</p>
       <h2>Welke gegevens en waarvoor</h2><p>Bij online boeken vragen we uw naam, e-mailadres en telefoonnummer. We bewaren daarnaast uw gekozen behandeling, afspraakmoment en wijzigingen. Deze gegevens zijn nodig om de afspraak uit te voeren, u te bereiken en de planning bij te houden.</p><p>Voor facturatie worden de noodzakelijke factuur- en betaalgegevens vastgelegd. Aanvullende adresgegevens worden alleen gevraagd wanneer deze nodig zijn voor de administratie.</p>
@@ -296,7 +325,7 @@ function Booking() {
     finally { busyRef.current = false; setBusy(false); }
   }
   if (saved) return <BookingSuccess result={saved} service={service} />;
-  return <div className="jb-booking-page"><div className="jb-shell"><div className="jb-booking-intro"><p className="jb-eyebrow">Online afspraak maken</p><h1>Plan uw <em>moment.</em></h1><p>Kies een behandeling en een tijd die bij u past.</p></div>
+  return <div className="jb-booking-page"><div className="jb-shell"><div className="jb-booking-intro"><p className="jb-eyebrow">Afspraak maken</p><h1>{PAGE_META['/afspraak'][2]}</h1><p>{PAGE_META['/afspraak'][3]}</p></div>
     {loading ? <Busy label="Boekingsmogelijkheden laden…" /> : loadError ? <div className="jb-booking-unavailable"><Message error>De online agenda kan tijdelijk niet worden geladen. <button className="jb-text-button" onClick={reload}>Opnieuw proberen</button></Message><a className="jb-button" href={phoneHref(practice.phone)}><Phone size={17} />Bel voor een afspraak</a></div> : !config?.bookingEnabled ? <div className="jb-booking-unavailable"><CalendarDays size={35} /><h2>Plan uw afspraak met Joanne.</h2><p>{config?.bookingNotice || 'Online boeken is op dit moment nog niet beschikbaar. Neem contact op om uw afspraak samen te plannen.'}</p><div className="jb-action-row"><a className="jb-button" href={phoneHref(practice.phone)}><Phone size={17} />{practice.phone}</a><a className="jb-button jb-button-secondary" href={`mailto:${practice.email}`}><Mail size={17} />Stuur een e-mail</a></div><button className="jb-text-button" onClick={() => setWaitlist(!waitlist)}>Liever uw voorkeuren achterlaten?</button>{waitlist && <Waitlist serviceId={serviceId} onClose={() => setWaitlist(false)} />}</div> : <>
       <nav className="jb-booking-progress" aria-label="Voortgang van uw boeking">{['Behandeling', 'Moment', 'Gegevens', 'Bevestigen'].map((name, i) => <button type="button" key={name} onClick={() => changeStep(i)} disabled={i > step || busy} className={i === step ? 'is-current' : i < step ? 'is-complete' : ''} aria-current={i === step ? 'step' : undefined}><span>{i < step ? <Check size={15} /> : i + 1}</span><strong>{name}</strong></button>)}</nav>
       <div className="jb-booking-layout"><div className="jb-booking-main"><div className="jb-step-heading"><p>Stap {step + 1} van 4</p><h2 ref={heading} tabIndex={-1}>{['Welke behandeling kiest u?', 'Wanneer komt het u uit?', 'Hoe kunnen we u bereiken?', 'Klopt uw afspraak?'][step]}</h2></div>
@@ -370,24 +399,24 @@ function ManageAppointment() {
     } catch (e) { setError(e.message || 'De wijziging is niet opgeslagen. Uw bestaande afspraak blijft staan.'); }
     finally { setBusy(false); }
   }
-  return <section className="jb-booking-page"><div className="jb-shell jb-manage-wrap"><p className="jb-eyebrow">Mijn afspraak</p><h1>Alles <em>op een rij.</em></h1>{!token ? <div className="jb-soft-panel"><h2>Open uw persoonlijke afspraaklink.</h2><p>U vindt deze bij uw boekingsbevestiging. Daarmee kunt u uw afspraak bekijken en waar mogelijk wijzigen of annuleren.</p><p>Heeft u de link niet meer? <a href={phoneHref(practice.phone)}>Bel {practice.phone}</a>.</p></div> : loading ? <Busy label="Uw afspraak openen…" /> : <><Message error>{error}</Message>{data && <><Message>{notice}</Message>{data.appointment.status === 'cancelled' && <div className="jb-cancelled-state"><CalendarDays size={22} /><strong>Deze afspraak is geannuleerd.</strong></div>}<BookingSummary compact service={{ ...data.service, name: data.appointment.serviceName || data.service?.name, durationMinutes: data.appointment.durationMinutes, priceCents: data.appointment.priceCents }} slot={{ date: data.appointment.date, startTime: data.appointment.startTime }} />{data.canChange && data.appointment.status !== 'cancelled' && !action && <div className="jb-action-row"><button className="jb-button" onClick={() => { setAction('move'); setError(''); }}><CalendarDays size={17} />Afspraak verplaatsen</button><button className="jb-button jb-button-secondary" onClick={() => { setAction('cancel'); setError(''); }}>Afspraak annuleren</button></div>}{!data.canChange && data.appointment.status !== 'cancelled' && <Message>Online wijzigen is voor deze afspraak niet beschikbaar. Neem contact op via <a href={phoneHref(practice.phone)}>{practice.phone}</a>.</Message>}{action === 'move' && <div className="jb-manage-action"><h2>Kies uw nieuwe moment</h2><p>Uw bestaande afspraak blijft staan totdat de wijziging is opgeslagen.</p><DateTimePicker serviceId={data.appointment.serviceId || data.service?.id} value={slot} onChange={setSlot} advanceDays={config?.advanceDays || 90} /><div className="jb-action-row"><button className="jb-button" disabled={!slot || busy} onClick={saveAction}>{busy ? 'Wijziging opslaan…' : 'Verplaats mijn afspraak'}<ArrowRight size={17} /></button><button className="jb-text-button" disabled={busy} onClick={() => setAction('')}>Terug</button></div></div>}{action === 'cancel' && <div className="jb-manage-action"><h2>Wilt u deze afspraak annuleren?</h2><p>Na bevestigen komt het tijdstip weer beschikbaar. U kunt daarna een nieuwe afspraak maken.</p><div className="jb-action-row"><button className="jb-button" disabled={busy} onClick={saveAction}>{busy ? 'Annulering opslaan…' : 'Ja, annuleer mijn afspraak'}</button><button className="jb-text-button" disabled={busy} onClick={() => setAction('')}>Afspraak behouden</button></div></div>}{data.appointment.status !== 'cancelled' && !action && <button className="jb-inline-link jb-calendar-download" onClick={() => calendarDownload(data.appointment, practice)}><Download size={17} />Zet in mijn agenda</button>}{data.appointment.status === 'cancelled' && <ButtonLink>Een nieuwe afspraak maken</ButtonLink>}</>}</>}<p className="jb-booking-help">Een vraag over uw afspraak? <a href={phoneHref(practice.phone)}>Bel {practice.phone}</a>.</p></div></section>;
+  return <section className="jb-booking-page"><div className="jb-shell jb-manage-wrap"><p className="jb-eyebrow">Mijn afspraak</p><h1>{PAGE_META['/mijn-afspraak'][2]}</h1>{!token ? <div className="jb-soft-panel"><h2>Open uw persoonlijke afspraaklink.</h2><p>U vindt deze bij uw boekingsbevestiging. Daarmee kunt u uw afspraak bekijken en waar mogelijk wijzigen of annuleren.</p><p>Heeft u de link niet meer? <a href={phoneHref(practice.phone)}>Bel {practice.phone}</a>.</p></div> : loading ? <Busy label="Uw afspraak openen…" /> : <><Message error>{error}</Message>{data && <><Message>{notice}</Message>{data.appointment.status === 'cancelled' && <div className="jb-cancelled-state"><CalendarDays size={22} /><strong>Deze afspraak is geannuleerd.</strong></div>}<BookingSummary compact service={{ ...data.service, name: data.appointment.serviceName || data.service?.name, durationMinutes: data.appointment.durationMinutes, priceCents: data.appointment.priceCents }} slot={{ date: data.appointment.date, startTime: data.appointment.startTime }} />{data.canChange && data.appointment.status !== 'cancelled' && !action && <div className="jb-action-row"><button className="jb-button" onClick={() => { setAction('move'); setError(''); }}><CalendarDays size={17} />Afspraak verplaatsen</button><button className="jb-button jb-button-secondary" onClick={() => { setAction('cancel'); setError(''); }}>Afspraak annuleren</button></div>}{!data.canChange && data.appointment.status !== 'cancelled' && <Message>Online wijzigen is voor deze afspraak niet beschikbaar. Neem contact op via <a href={phoneHref(practice.phone)}>{practice.phone}</a>.</Message>}{action === 'move' && <div className="jb-manage-action"><h2>Kies uw nieuwe moment</h2><p>Uw bestaande afspraak blijft staan totdat de wijziging is opgeslagen.</p><DateTimePicker serviceId={data.appointment.serviceId || data.service?.id} value={slot} onChange={setSlot} advanceDays={config?.advanceDays || 90} /><div className="jb-action-row"><button className="jb-button" disabled={!slot || busy} onClick={saveAction}>{busy ? 'Wijziging opslaan…' : 'Verplaats mijn afspraak'}<ArrowRight size={17} /></button><button className="jb-text-button" disabled={busy} onClick={() => setAction('')}>Terug</button></div></div>}{action === 'cancel' && <div className="jb-manage-action"><h2>Wilt u deze afspraak annuleren?</h2><p>Na bevestigen komt het tijdstip weer beschikbaar. U kunt daarna een nieuwe afspraak maken.</p><div className="jb-action-row"><button className="jb-button" disabled={busy} onClick={saveAction}>{busy ? 'Annulering opslaan…' : 'Ja, annuleer mijn afspraak'}</button><button className="jb-text-button" disabled={busy} onClick={() => setAction('')}>Afspraak behouden</button></div></div>}{data.appointment.status !== 'cancelled' && !action && <button className="jb-inline-link jb-calendar-download" onClick={() => calendarDownload(data.appointment, practice)}><Download size={17} />Zet in mijn agenda</button>}{data.appointment.status === 'cancelled' && <ButtonLink>Een nieuwe afspraak maken</ButtonLink>}</>}</>}<p className="jb-booking-help">Een vraag over uw afspraak? <a href={phoneHref(practice.phone)}>Bel {practice.phone}</a>.</p></div></section>;
 }
 
 function NotFound() { return <><PageIntro eyebrow="Pagina niet gevonden" title="Zullen we opnieuw beginnen?">Deze pagina bestaat niet of is verplaatst.</PageIntro><div className="jb-shell jb-not-found"><ButtonLink to="/">Naar de homepage</ButtonLink><ButtonLink to="/afspraak" secondary>Een afspraak maken</ButtonLink></div></>; }
 
 export default function PublicApp() {
-  const [location, setLocation] = useState(() => window.location.pathname + window.location.search + window.location.hash);
+  const [location, setLocation] = useState(readPublicLocation);
   const [config, setConfig] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const pathname = location.split(/[?#]/)[0].replace(/\/$/, '') || '/';
+  const pathname = normalizePath(location);
   const navigate = useCallback(to => {
-    window.history.pushState({}, '', to);
+    window.history.pushState({}, '', canonicalPath(to));
     setLocation(window.location.pathname + window.location.search + window.location.hash);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
   useEffect(() => {
-    const pop = () => setLocation(window.location.pathname + window.location.search + window.location.hash);
+    const pop = () => setLocation(readPublicLocation());
     window.addEventListener('popstate', pop); window.addEventListener('hashchange', pop);
     return () => { window.removeEventListener('popstate', pop); window.removeEventListener('hashchange', pop); };
   }, []);
@@ -396,19 +425,8 @@ export default function PublicApp() {
     api('/api/public/config').then(setConfig).catch(e => setLoadError(e.message || 'Gegevens zijn tijdelijk niet beschikbaar.')).finally(() => setLoading(false));
   }, []);
   useEffect(reload, [reload]);
-  useEffect(() => {
-    const [title, description] = PAGE_META[pathname] || ['Pagina niet gevonden | Joanne Busscher Pedicure', 'Deze pagina is niet gevonden.'];
-    document.title = title;
-    const update = (selector, name, value) => {
-      let tag = document.head.querySelector(selector);
-      if (!tag) { tag = document.createElement(name === 'href' ? 'link' : 'meta'); if (name === 'href') tag.rel = 'canonical'; else tag.name = selector.match(/name="([^"]+)"/)?.[1] || 'description'; document.head.appendChild(tag); }
-      tag.setAttribute(name, value);
-    };
-    update('meta[name="description"]', 'content', description);
-    update('link[rel="canonical"]', 'href', `${ROOT}${pathname === '/' ? '/' : pathname}`);
-    update('meta[name="robots"]', 'content', pathname === '/mijn-afspraak' || !PAGE_META[pathname] ? 'noindex,nofollow' : 'index,follow,max-image-preview:large');
-  }, [pathname]);
-  const practice = { ...FALLBACK_PRACTICE, ...(config?.practice || {}) };
+  useEffect(() => { applyPageMetadata(pathname, document); }, [pathname]);
+  const practice = { ...PUBLIC_PRACTICE, ...(config?.practice || {}) };
   const value = { config, practice, loading, loadError, reload };
   let page;
   switch (pathname) {
@@ -418,6 +436,7 @@ export default function PublicApp() {
     case '/tarieven': page = <Pricing />; break;
     case '/over-joanne': page = <About />; break;
     case '/contact': page = <Contact />; break;
+    case LOCAL_PAGE_PATH: page = <LocalArea />; break;
     case '/privacy': page = <Policies privacy />; break;
     case '/voorwaarden': page = <Policies />; break;
     case '/afspraak': page = <Booking key={pathname} />; break;

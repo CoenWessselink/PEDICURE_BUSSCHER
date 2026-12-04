@@ -8,3 +8,18 @@ html{scroll-behavior:smooth}body{margin:0}
 @media(max-width:360px){.jb-shell{width:calc(100% - 28px)}.jb-brand{width:195px}.jb-hero h1{font-size:45px}.jb-hero-actions{gap:14px}.jb-hero-actions .jb-inline-link{font-size:9px}.jb-booking-main{padding:22px 16px}.jb-date-grid{gap:3px}.jb-date-grid>button{min-height:60px}.jb-booking-progress>button>strong{font-size:9px}.jb-public h1{font-size:39px}.jb-price-row>strong{transform:translateX(105px)}}
 @media(prefers-reduced-motion:reduce){.jb-public *{scroll-behavior:auto!important;transition:none!important;animation-duration:.01ms!important;animation-iteration-count:1!important}.jb-spin{animation:none}}
 @media print{.jb-header,.jb-topbar,.jb-footer,.jb-mobile-book,.jb-booking-progress,.jb-action-row,.jb-success-actions,.jb-calendar-download,.jb-booking-help{display:none!important}.jb-public{background:white;color:black}.jb-booking-page{padding:0;background:white;min-height:0}.jb-shell{width:100%;max-width:100%}.jb-booking-summary{position:static;border:1px solid #aaa;background:white}.jb-message{border:1px solid #aaa;background:white}.jb-success-icon{display:none}}
+
+/* Local practice information reuses the site's editorial and contact styles. */
+.jb-hero h1{font-size:clamp(43px,4.7vw,68px)}
+.jb-page-intro h1{overflow-wrap:anywhere;hyphens:auto}
+.jb-local-home{background:var(--jb-cream);border-block:1px solid var(--jb-line)}
+.jb-local-home-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr);gap:70px;align-items:center}
+.jb-local-links{display:flex;flex-wrap:wrap;gap:14px 28px;margin-top:24px}
+.jb-local-editorial>section+section{margin-top:42px}
+.jb-local-location address{font-style:normal;color:var(--jb-muted);font-size:14px;line-height:1.85;margin:20px 0}
+.jb-local-contact{display:grid;gap:12px;margin:22px 0}
+.jb-local-contact>a{overflow-wrap:anywhere;align-items:flex-start}
+.jb-local-contact svg{flex-shrink:0;margin-top:2px}
+.jb-local-location>.jb-button{max-width:100%}
+@media(max-width:800px){.jb-local-home-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:34px}}
+@media(max-width:600px){.jb-local-home-grid{grid-template-columns:1fr;gap:28px}.jb-local-links{gap:14px 22px;margin-top:20px}.jb-local-editorial>section+section{margin-top:32px}.jb-local-location address{font-size:13px}}
