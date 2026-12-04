@@ -1,1 +1,28 @@
-{"name":"joanne-busscher-pedicure-borne","version":"1.0.0","private":true,"scripts":{"dev":"vite --host 0.0.0.0","build":"vite build","preview":"vite preview --host 0.0.0.0"},"devDependencies":{"vite":"^5.4.11"}}
+{
+  "name": "joanne-busscher-pedicure-borne",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.js",
+    "db:local": "wrangler d1 execute DB --local --file=server/schema.sql && wrangler d1 execute DB --local --file=server/auth-schema.sql"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "^0.28.2",
+    "miniflare": "^5.20261201.0-beta",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "wrangler": "^4.171.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.0",
+    "@fontsource/dm-serif-display": "^5.3.0",
+    "lucide-react": "^1.87.0",
+    "pdf-lib": "^1.17.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "type": "module"
+}

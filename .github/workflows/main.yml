@@ -4,14 +4,14 @@ on:
   push:
     branches:
       - main
-      - feature/podofile-premium-website
+      - feature/zelfstandig-praktijkbeheer
   pull_request:
     branches:
       - main
 
 jobs:
   build:
-    name: Build static website
+    name: Build and verify practice application
     runs-on: ubuntu-latest
 
     steps:
@@ -21,7 +21,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
@@ -29,3 +29,6 @@ jobs:
 
       - name: Build website
         run: npm run build
+
+      - name: Verify booking and administration
+        run: npm test

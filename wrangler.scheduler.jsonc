@@ -1,0 +1,1 @@
+{"name":"joanne-praktijk-herinneringen","main":"server/scheduler.js","compatibility_date":"2026-12-01","triggers":{"crons":["*/15 * * * *"]},"vars":{"PRACTICE_ORIGIN":"https://joannebusscherpedicure.nl"}}
