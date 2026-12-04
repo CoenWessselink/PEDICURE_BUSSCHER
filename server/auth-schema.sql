@@ -13,3 +13,8 @@ CREATE TABLE IF NOT EXISTS auth_rate_limits (
 CREATE TABLE IF NOT EXISTS auth_audit (
  id TEXT PRIMARY KEY, user_id TEXT, action TEXT NOT NULL, created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS auth_reset_tokens (
+ token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES auth_users(id),
+ expires_at TEXT NOT NULL, created_at TEXT NOT NULL, consumed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS auth_reset_tokens_expiry ON auth_reset_tokens(expires_at);

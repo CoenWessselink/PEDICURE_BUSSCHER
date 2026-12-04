@@ -13,9 +13,12 @@ Technische handleiding voor de zelfstandige praktijkapp. Bron: de aanwezige conf
 | Preview-D1 | `joanne-praktijk-preview` — `ff33c6da-6f72-4ef4-8d10-b0dce956be3f` |
 | Databasebinding | `DB`, per omgeving gescheiden in `wrangler.jsonc` |
 | Achtergrondtaken | Worker `joanne-praktijk-herinneringen`, configuratie `wrangler.scheduler.jsonc` |
+| Voorbereid native mailtransport | Private Worker `joanne-praktijk-mail`, configuratie `wrangler.mail.jsonc`; pas koppelen na providerconfiguratie |
 | Tijdzone afspraken | `Europe/Amsterdam` |
 
-React/Vite levert de publieke website en de beheerinterface. `scripts/build.mjs` bouwt elf HTML-routes, statische bestanden, SEO-metadata, beveiligingsheaders en `dist/_worker.js`. De Pages Worker handelt `/api/*` af; D1 bewaart de bedrijfsgegevens, authenticatie en berichtenwachtrij. De losse scheduler roept ieder kwartier `POST /api/internal/dispatch` aan. Er is geen externe boekingsintegratie.
+React/Vite levert de publieke website en de beheerinterface. `scripts/build.mjs` bouwt elf HTML-routes, statische bestanden, SEO-metadata, beveiligingsheaders en `dist/_worker.js`. De Pages Worker handelt `/api/*` af; D1 bewaart de bedrijfsgegevens, authenticatie en berichtenwachtrij. De losse scheduler roept ieder kwartier `POST /api/internal/dispatch` aan. De mailadapter kan de private Cloudflare Worker of Resend gebruiken. Er is geen externe boekingsintegratie.
+
+**Huidige bewijsstatus, 4 december 2026:** e-mail is nog niet geconfigureerd. De eigenaar moet de eerste beheeractivatie nog afronden. De werkelijke werkuren, overname van bestaande afspraken en fiscale inrichting moeten nog worden bevestigd. Aanwezige broncode is geen bewijs dat deze praktijkvoorwaarden of providerinstellingen al gereed zijn; de publicatievoorwaarden blijven actief.
 
 ## 2. Bouwen en schema initialiseren
 
@@ -26,11 +29,11 @@ node --version
 git status --short
 git rev-parse HEAD
 npm ci
-npm test
 npm run build
+npm test
 ```
 
-`dist/` bevat de publiceerbare uitvoer. De build neemt de Git-SHA op in de Worker; `/api/health` toont deze als `version`. Een build met lokale wijzigingen bewijst niet dat de uitvoer exact overeenkomt met de genoemde commit.
+`dist/` bevat de publiceerbare uitvoer. Bouw vóór het testen: de workerd-/D1-integratietest gebruikt `dist/_worker.js`. De build neemt de Git-SHA op in de Worker; `/api/health` toont deze als `version`. Een build met lokale wijzigingen bewijst niet dat de uitvoer exact overeenkomt met de genoemde commit.
 
 Voor een **nieuwe, lege database** worden beide schema's eenmaal toegepast, in deze volgorde:
 
@@ -46,7 +49,13 @@ npx wrangler d1 execute joanne-praktijk-preview --remote --config wrangler.jsonc
 npx wrangler d1 execute joanne-praktijk-preview --remote --config wrangler.jsonc --env preview --file server/auth-schema.sql
 ```
 
-De server initialiseert daarna de praktijkinstellingen en behandelingen via `ensureSeed`. De schema's bevatten `CREATE TABLE IF NOT EXISTS`; dat is geen migratiesysteem voor gewijzigde bestaande tabellen. Een latere schemawijziging vraagt een expliciete, vooraf geteste migratie en een herstelpunt. Een gewone applicatiepublicatie maakt de database niet opnieuw aan.
+De server initialiseert daarna de praktijkinstellingen en behandelingen via `ensureSeed`. Een gewone applicatiepublicatie maakt de database niet opnieuw aan.
+
+### Upgrade van de vorige release
+
+Deze release voegt `auth_reset_tokens` toe in `server/auth-schema.sql` en `invoice_appointment_bases` in `server/schema.sql`. De eerste tabel bewaart hashes en de geldigheid/verbruikstatus van herstelkoppelingen; de tweede bewaart de afspraakgegevens waarop een factuurconcept berust. Deze toevoegingen gebruiken `CREATE TABLE IF NOT EXISTS` en bijbehorende idempotente indexinstructies.
+
+Maak eerst de volledige back-up uit paragraaf 5. Voer voor deze upgrade beide bovenstaande schemabestanden opnieuw uit, eerst op preview en na controle op productie, vóór de nieuwe code daar wordt gepubliceerd. De toevoegingen verwijderen geen bestaande tabellen of gegevens. Controleer expliciet dat beide nieuwe tabellen bestaan. Deze werkwijze geldt voor deze toevoegingen; `CREATE TABLE IF NOT EXISTS` migreert geen gewijzigde kolommen van bestaande tabellen. Latere schemawijzigingen vragen een eigen, geteste migratie.
 
 ## 3. Variabelen, geheimen en eerste aanmelding
 
@@ -57,11 +66,14 @@ De namen hieronder komen uit `.env.example`. Bewaar echte waarden in Cloudflare,
 | `SETUP_TOKEN_HASH` | SHA-256-hash in hex van het eenmalige activeringstoken; Pages |
 | `SETUP_EXPIRES_AT` | ISO-datum/tijd van het vervallen van de activering; Pages |
 | `CRON_SECRET` | Gedeeld geheim tussen productie-Pages en de scheduler |
-| `RESEND_API_KEY` | API-sleutel voor e-mailverzending vanuit Pages |
-| `MAIL_FROM` | Bij de mailprovider toegestane afzender |
+| `MAILER_READY` | Niet-geheime vrijgavevlag; alleen de exacte waarde `true` activeert een aanwezige native `MAILER`-binding |
+| `RESEND_API_KEY` | API-sleutel voor het alternatieve Resend-transport |
+| `MAIL_FROM` | Afzender op een geverifieerd Resend-domein; niet gebruikt door het native transport |
 | `PUBLIC_ORIGIN` | Basis-URL voor persoonlijke links in berichten; per omgeving instellen |
 
 Daarnaast staan de niet-geheime instellingen `APP_ENV` in `wrangler.jsonc` en `PRACTICE_ORIGIN` in `wrangler.scheduler.jsonc`. De laatste verwijst naar de Pages-omgeving die de scheduler daadwerkelijk moet aanroepen. Koppel de productiescheduler niet aan een preview.
+
+`MAILER` zelf is een Cloudflare **servicebinding**, geen `.env`-waarde of API-sleutel. Zij verwijst naar `joanne-praktijk-mail`. Een binding alleen maakt de mailstatus nog niet gereed: daarnaast moet `MAILER_READY` exact `true` zijn. Zonder actieve native configuratie kan de adapter de combinatie `RESEND_API_KEY` en `MAIL_FROM` gebruiken. Bij een fout tijdens native verzending wordt niet automatisch via Resend opnieuw verstuurd.
 
 ### Eerste beheeraccount
 
@@ -74,9 +86,38 @@ Daarnaast staan de niet-geheime instellingen `APP_ENV` in `wrangler.jsonc` en `P
 
 Een verlopen link kan alleen opnieuw worden uitgegeven zolang het beheeraccount nog niet bestaat. Een setup-token is geen wachtwoordherstelroute voor een bestaand account.
 
-### E-mailstatus
+### Wachtwoord herstellen
 
-Resend-verzending vereist nog de juiste credentials en afzenderinstelling. Aanwezigheid van de code of een wachtrijbericht bewijst geen bezorgde e-mail. Zonder configuratie blijven afspraken bewaard en meldt de app dat de bevestiging nog niet is verstuurd. Controleer in beheer de berichtenwachtrij, foutstatus en de werkelijke ontvangst van een testbericht. Een PDF downloaden blijft mogelijk zonder e-mailkoppeling.
+Na activering van de mailvoorziening kan de eigenaar via **Wachtwoord vergeten?** een herstelkoppeling aanvragen. De link gebruikt `/beheer#reset=HERSTELTOKEN`, is **30 minuten** geldig en kan één keer worden gebruikt. Dit is alleen een voorbeeld van het linkformaat; geen echt token hoort in deze handleiding. De herstelcontrole vergelijkt de tokenhash met `auth_reset_tokens`. Een nieuwe aanvraag maakt eerdere ongebruikte links ongeldig.
+
+Een geslaagde reset wijzigt het wachtwoord, trekt de bestaande sessies en overige herstelkoppelingen in en maakt een nieuwe sessie voor de eigenaar aan. De aanvraagrespons onthult niet of een opgegeven e-mailadres bij een beheeraccount hoort. De interface meldt herstel als niet beschikbaar zolang mail niet gekoppeld is; een generieke API-bevestiging bewijst geen verzonden herstelmail. Stel geen tweede beheeraccount in als vervanging voor herstel.
+
+### Native Cloudflare-mail activeren
+
+Het voorbereide transport verstuurt vanaf `Joanne Busscher Pedicure <afspraken@joannebusscherpedicure.nl>`. Antwoorden gaan standaard naar `joannebusscher@live.nl`, of naar het geldige praktijkadres dat de server meestuurt. De Worker accepteert één ontvanger en maximaal één PDF van 2 MiB per bericht. Hij is alleen bereikbaar via een interne servicebinding: `workers_dev: false`, `preview_urls: false`, geen publieke route of eigen publiek domein.
+
+1. Controleer in het juiste Cloudflare-account dat `joannebusscherpedicure.nl` als **Email Sending**-domein actief is en dat SPF, DKIM en de bounce-records kloppen. De bestaande inkomende mailbox hoeft niet te worden vervangen.
+2. Bevestig **Workers Paid** voor verzending naar gewone klanten. Workers Free laat alleen vooraf geverifieerde accountbestemmingen toe. Een account-entitlement voor Email Sending bewijst dit betaalde plan niet.
+3. Publiceer pas na die providercontrole de aparte Worker met `npx wrangler deploy --config wrangler.mail.jsonc`. Voeg daarna in de bedoelde Pages-omgeving de servicebinding `MAILER` → `joanne-praktijk-mail` toe. Laat bestaande bindings en variabelen intact.
+4. Controleer de openstaande outbox vóór vrijgave. Zet vervolgens in diezelfde omgeving `MAILER_READY` op de string `true` en publiceer Pages opnieuw. Controleer met een afgesproken testontvanger de providerstatus, de werkelijke ontvangst, de antwoordbestemming en een PDF-bijlage.
+
+De private `GET /health` van de mail-Worker controleert uitsluitend of zijn `EMAIL`-binding aanwezig is; dit verifieert geen domein, abonnement of bezorging. `POST /send` retourneert alleen `accepted` met een provider-ID na bevestiging door de provider. Acceptatie is geen bewijs van aankomst in de inbox. Zie [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/), [verzendlimieten en planvereisten](https://developers.cloudflare.com/email-service/platform/limits/) en [domeinconfiguratie](https://developers.cloudflare.com/email-service/configuration/domains/).
+
+### Nog openstaande providerinrichting
+
+De read-only controle van 4 december 2026 gaf `email.sending.enabled=true` op accountniveau. De aanwezige Remote OAuth-sessie mist echter `email_sending:write` en `email_routing:write`; zowel `wrangler email sending list` als `settings` voor het domein mislukte met **Authentication error 10000**. Het Workers Paid-plan is niet bewezen. De geraadpleegde publieke DNS gaf geen records voor `cf-bounce` en de bijbehorende DKIM-selector. De actuele Pages-productie en -preview hadden geen mailprovider-variabelen of servicebinding.
+
+Daarom blijft **mail niet geconfigureerd** en blijft `MAILER_READY=false` totdat de inrichting daadwerkelijk is bevestigd. De eigenaar kan het domein in het bestaande Cloudflare-dashboard onboarden en de planstatus bevestigen; er zijn tijdens het onderzoek geen mailrechten verruimd of betaalde wijzigingen uitgevoerd. Resend blijft een alternatief als een bestaand account met geverifieerd domein en passende API-sleutel beschikbaar komt.
+
+### Berichten en onzekere uitkomsten
+
+Zonder mailconfiguratie blijven afspraken en berichten bewaard; de app meldt dat de bevestiging nog niet is verstuurd. Een factuur-PDF downloaden blijft mogelijk. De outbox claimt een bericht tijdelijk voordat een verzendpoging begint. Bij Cloudflare wordt een verlopen claim of onzekere provideruitkomst niet automatisch opnieuw verstuurd: het bericht krijgt een foutmelding met `[STATUS_ONBEKEND]` en automatische pogingen stoppen. De gewone retry-route weigert zulke berichten. De `idempotencyKey` dient bij Cloudflare alleen als traceheader; de provider documenteert geen idempotencygarantie voor deze binding.
+
+Bij een onzekere uitkomst vergelijkt een beheerder eerst ontvanger, tijdstip en beschikbare provider-ID met het activiteitenoverzicht van de mailprovider. Gebruik daarna de handmatige afhandeling in **Berichten**. De bijbehorende beheerroute is `POST /api/admin/outbox/:id/reconcile`, met `providerChecked: true`, `outcome: "accepted"` of `"not_sent"` en een controleerbare toelichting in `note` van 10 tot 500 tekens. Deze route vereist een aangemelde beheerder en accepteert uitsluitend een bericht met status `failed` en `[STATUS_ONBEKEND]`. De statuswijziging en het auditrecord worden samen vastgelegd; een intussen gewijzigde status wordt geweigerd.
+
+Bij bewezen provideracceptatie zet `accepted` het bericht op `sent` en verwijdert persoonlijke beheer- en hersteltokens uit de berichtinhoud. Dit betekent provideracceptatie, geen bewijs van inboxbezorging. Bij bewezen niet-verzending laat `not_sent` het bericht op `failed` staan, zonder automatische nieuwe poging; daarna wordt **Opnieuw** beschikbaar voor een bewuste verzendactie. De reconcile-handeling verstuurt zelf geen mail. Als de provider niet uitsluit dat het bericht al is aangenomen, blijft het geblokkeerd. Reset geen pogingteller rechtstreeks in SQL om deze controle te omzeilen.
+
+Resend gebruikt zijn idempotency-sleutel voor herhaalde aanvragen. De adapter beperkt onzekere herhalingen tot binnen die bescherming en stopt oude onzekere pogingen conservatief. Controleer in beheer de provider-ID en foutstatus voordat u een bewuste nieuwe verzending start. Gelijktijdige factuurverzendacties gebruiken dezelfde openstaande opdracht; een minder dan 30 seconden geleden geaccepteerde verzending wordt ook hergebruikt. Een factuur met een onbekende verzenduitkomst kan pas na bovenstaande handmatige controle opnieuw worden aangeboden.
 
 De mailcode gebruikt achtereenvolgens `PUBLIC_ORIGIN`, Cloudflares `CF_PAGES_URL` en het productiedomein als basis-URL. Geef de preview een eigen `PUBLIC_ORIGIN` of controleer de automatisch beschikbare `CF_PAGES_URL`; neem de productie-instelling niet over. Gebruik uitsluitend afgesproken testontvangers en controleer de bestemming van de persoonlijke link.
 
@@ -148,6 +189,8 @@ Dit overschrijft de database op dezelfde plek en kan lopende aanvragen afbreken.
 
 ## 7. Applicatierollback en bewijsstatus
 
-Voor alleen een foutieve applicatiepublicatie: Cloudflare → **Workers & Pages → pedicure-busscher → Deployments** → kies een eerdere geslaagde productiedeployment → **Rollback to this deployment**. Previewdeployments zijn geen rollbackdoel. Controleer vooraf of de oude code met het huidige databaseschema en de juiste `DB`-binding werkt. Behoud de D1-database; zet gegevens niet automatisch terug wanneer alleen de app wordt teruggedraaid. De afzonderlijke scheduler heeft een eigen publicatiestatus. Zie [Pages rollbacks](https://developers.cloudflare.com/pages/configuration/rollbacks/).
+Voor alleen een foutieve applicatiepublicatie: Cloudflare → **Workers & Pages → pedicure-busscher → Deployments** → kies een eerdere geslaagde productiedeployment → **Rollback to this deployment**. Previewdeployments zijn geen rollbackdoel. Controleer vooraf of de oude code met het huidige databaseschema en de juiste `DB`-binding werkt. Behoud de D1-database; zet gegevens niet automatisch terug wanneer alleen de app wordt teruggedraaid. De afzonderlijke scheduler en mail-Worker hebben een eigen publicatiestatus. Zie [Pages rollbacks](https://developers.cloudflare.com/pages/configuration/rollbacks/).
 
-Tijdens deze opdracht kon de lokale `wrangler pages dev`/Miniflare-runtime niet starten door de omgevingsfout **`uv_interface_addresses`**. Dit is geen aangetoonde applicatiefout en is niet met een appwijziging gecompenseerd. Een geslaagde build en source-tests vervangen daarom geen browserproef in de gedeployde preview of productie. Leg de uitgevoerde live controles, ontbrekende mailcredentials en nog te bevestigen praktijkinstellingen expliciet vast in het releasebewijs.
+De **workerd-/D1-integratietests werken inmiddels** en draaien tegen de gebouwde Worker. De eerdere lokale browserpreview via `wrangler pages dev` bleef in die omgeving geblokkeerd door **`uv_interface_addresses`**; daarvoor is geen compenserende appwijziging gemaakt. Bij de vorige release is de gedeployde Cloudflare-preview wel in een browser gecontroleerd: een afspraak is daadwerkelijk opgeslagen, verplaatst en geannuleerd in de previewdatabase.
+
+Deze bewijzen gelden voor de geteste code en omgeving. Leg voor deze nieuwe release opnieuw de build-SHA, geslaagde tests, deployment en gerichte browsercontroles vast. Markeer e-mailontvangst en herstel per e-mail pas als getest na echte providerinrichting. De eerste eigenaaractivatie, het definitieve rooster, de controle op overgenomen afspraken en de fiscale instellingen staan nog open; claim geen afgeronde productie-inrichting zolang die gegevens niet bevestigd zijn.

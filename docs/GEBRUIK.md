@@ -8,7 +8,21 @@ Open de persoonlijke activatiekoppeling die bij de inrichting aan jou is verstre
 
 De koppeling is bedoeld voor de eerste eigenaar en heeft een beperkte geldigheid. Deel hem niet met klanten. Daarna gebruik je voortaan de gewone beheerpagina met e-mailadres en wachtwoord. Klanten hebben geen beheeraccount nodig.
 
-Een verlopen koppeling moet door de beheerder van de installatie worden vervangen. Er is in deze versie geen knop voor zelfstandig wachtwoordherstel via e-mail. Een ingelogde eigenaar kan het wachtwoord wijzigen bij **Instellingen → Gegevens & beveiliging**.
+Een verlopen eerste activatiekoppeling moet door de beheerder van de installatie worden vervangen. Een ingelogde eigenaar kan het wachtwoord wijzigen bij **Instellingen → Gegevens & beveiliging**.
+
+### Wachtwoord vergeten
+
+Kies op het aanmeldscherm **Wachtwoord vergeten?** en vul het e-mailadres van je beheeraccount in. Als dit adres bij het account hoort en de mailverbinding beschikbaar is, ontvang je een persoonlijke herstelkoppeling. De algemene aanvraagmelding bevestigt niet dat een adres bestaat of dat de e-mail al is ontvangen.
+
+De herstelkoppeling is **30 minuten geldig** en kan één keer worden gebruikt. Open de koppeling, kies een nieuw wachtwoord van 12 tot 128 tekens en herhaal dit. Met **Wachtwoord opslaan en aanmelden** wordt het wachtwoord gewijzigd en word je aangemeld. Eerdere sessies worden beëindigd. Is de koppeling verlopen of al gebruikt, vraag dan een nieuwe aan en gebruik de nieuwste e-mail.
+
+Wachtwoordherstel per e-mail vereist een ingestelde mailverbinding. Als deze ontbreekt, meldt het scherm dat herstel niet beschikbaar is en wordt geen verzonden herstelbericht geclaimd. Laat in dat geval de beheerder van de installatie de toegang herstellen.
+
+### Opnieuw aanmelden tijdens je werk
+
+Als je sessie verloopt terwijl je aan het werk bent, verschijnt **Opnieuw aanmelden** boven de bestaande pagina. De achterliggende app is tijdelijk geblokkeerd. Je invoer in open formulieren blijft in hetzelfde venster bewaard zolang je de pagina niet sluit of vernieuwt.
+
+Na aanmelden kun je verder met de invoer. Kies zelf opnieuw **Opslaan** of de betreffende handeling. De applicatie herhaalt geen eerdere afspraakwijziging, betaling of andere opslaghandeling automatisch. Bewaarde formulierinvoer is nog geen opgeslagen administratie.
 
 ## 2. Het hoofdmenu
 
@@ -27,11 +41,27 @@ Op een computer staat het menu links. Op een telefoon open je het met de menukno
 
 ## 3. Je praktijk klaarzetten
 
+### Praktijk afronden
+
+Zolang de inrichting aandacht vraagt, staat bovenaan de kaart **Praktijk afronden**. Kies **Stappen bekijken** voor de status van praktijkgegevens, een online behandeling, werkelijke werktijden, de bestaande agenda, facturatie, de e-mailverbinding en online boeken. Iedere regel opent rechtstreeks het bijbehorende instellingstabblad.
+
+De kaart volgt de **opgeslagen instellingen**. Een ingevuld veld dat nog niet is opgeslagen telt niet als afgerond. Controleverklaringen voor het rooster en de bestaande agenda worden nooit automatisch aangevinkt. Vul eerst de echte gegevens in en bevestig de controle daarna bij **Online boeken**. Bij e-mail betekent **Ingesteld** dat de verbinding is geconfigureerd; de werkelijke berichtstatus controleer je bij **Vandaag → Berichten**.
+
 ### Praktijkgegevens
 
 Ga naar **Instellingen → Praktijk**. Controleer praktijknaam, adres, postcode, plaats, telefoon en e-mail. Vul voor facturatie ook de juiste KvK-gegevens en het IBAN in. Als je btw berekent, is het btw-identificatienummer nodig.
 
 Een definitieve factuur bewaart de gegevens zoals ze op dat moment waren. Een latere adreswijziging herschrijft eerdere facturen niet.
+
+### Niet opgeslagen instellingen
+
+Heb je instellingen gewijzigd en ga je naar een ander hoofdonderdeel of kies je uitloggen, dan verschijnt een keuze:
+
+- **Blijven:** verder bewerken zonder de pagina te verlaten.
+- **Wijzigingen verlaten:** doorgaan zonder de niet opgeslagen wijzigingen te bewaren.
+- **Opslaan en verder:** eerst opslaan en daarna naar het gekozen onderdeel. Als opslaan niet lukt, blijf je bij de melding zodat je de gegevens kunt herstellen.
+
+Bij sluiten of vernieuwen van de browser kan de browser zelf waarschuwen voor niet opgeslagen instellingen. Bewaar belangrijke wijzigingen met **Opslaan** voordat je afsluit.
 
 ### Behandelingen
 
@@ -109,10 +139,12 @@ clientName;email;phone;serviceId;date;startTime;durationMinutes;priceCents
 | `serviceId` | De behandelcode uit **Behandelcodes bekijken** in het importvenster. |
 | `date` | Datum als `JJJJ-MM-DD`, bijvoorbeeld `2027-01-12`. |
 | `startTime` | Begintijd als `UU:MM`, bijvoorbeeld `10:30`. |
-| `durationMinutes` | De werkelijk gereserveerde behandelduur in minuten. |
-| `priceCents` | Prijs in hele eurocenten: `4250` betekent € 42,50. |
+| `durationMinutes` | Verplicht: de oorspronkelijk gereserveerde behandelduur in minuten, uit het bronbestand. |
+| `priceCents` | Verplicht: de oorspronkelijke afspraakprijs in hele eurocenten; `4250` betekent € 42,50. |
 
 De bedragen en datums hierboven zijn uitleggende voorbeelden; er worden geen voorbeeldklanten toegevoegd.
+
+Ontbrekende historische duur of prijs worden niet aangevuld met de huidige behandelinstellingen. De import geeft hiervoor een fout; herstel de gegevens vanuit de oorspronkelijke administratie. Vul alleen `0` als prijs in wanneer de afspraak werkelijk kosteloos was.
 
 Na het kiezen van een bestand zie je een voorbeeld en eventuele fouten. Kies pas **Gecontroleerde regels importeren** nadat de gegevens kloppen. De server controleert opnieuw, onder meer op onbekende behandelingen en overlappende afspraken. Bij een fout wordt de betreffende import niet gedeeltelijk opgeslagen.
 
@@ -177,6 +209,8 @@ Bij **Vandaag** staan wachtlijstverzoeken met behandeling, voorkeurdagen en cont
 
 Overleg eerst met de klant. Kies daarna **Afspraak plannen**. Het formulier wordt vooringevuld; controleer klant, datum en tijd. Pas na succesvol opslaan wordt het verzoek als ingepland gemarkeerd. Afgehandelde verzoeken zijn terug te zien met **Afgehandeld tonen**.
 
+Een bestaande klant wordt alleen automatisch gekozen als er precies één actieve klantkaart overeenkomt op naam, e-mailadres én telefoonnummer. Opmaaktekens in het telefoonnummer worden bij deze vergelijking opgeschoond. Bij geen unieke overeenkomst kies je zelf de juiste bestaande klant. Voeg alleen bewust een nieuwe klant toe nadat je de klantenlijst hebt gecontroleerd. Bij meerdere exact overeenkomende kaarten wordt niet stil de eerste gekozen of nog een nieuwe kaart aangemaakt.
+
 ## 9. Facturen en betalingen
 
 ### Fiscale instelling
@@ -213,17 +247,29 @@ Is de oorspronkelijke factuur al betaald, dan staat het nog terug te betalen bed
 
 ## 10. Berichten en herinneringen
 
-Bij **Vandaag → Berichten** zie je bevestigingen, wijzigingen, herinneringen en factuurberichten. Standaard staan berichten in beeld die aandacht vragen. Zet **Ook verstuurd en vervallen tonen** aan voor de historie.
+Bij **Vandaag → Berichten** zie je bevestigingen, wijzigingen, herinneringen, factuurberichten en wachtwoordherstelberichten. Standaard staan berichten in beeld die aandacht vragen. Zet **Ook verstuurd en vervallen tonen** aan voor de historie. Het overzicht wordt vernieuwd wanneer je Vandaag opent of naar het venster terugkeert. Bij wachtende berichten wordt tijdens zichtbaar gebruik ook periodiek ververst.
 
 | Status | Betekenis |
 | --- | --- |
 | **In wachtrij** | Het bericht staat klaar om verwerkt te worden. |
 | **Wordt verzonden** | Een verzendpoging is bezig. |
-| **Verstuurd** | De mailprovider heeft de opdracht aangenomen; dit bewijst niet dat de klant de e-mail heeft gelezen. |
+| **Verstuurd** | De maildienst heeft de opdracht geaccepteerd; dit garandeert niet dat het bericht bij de ontvanger is afgeleverd of gelezen. |
 | **Mislukt** | De verzendpoging is niet gelukt; de fout staat erbij. |
+| **Verzendstatus onbekend** | Niet vastgesteld of de maildienst de opdracht heeft geaccepteerd. Opnieuw versturen is geblokkeerd totdat de status is gecontroleerd. |
 | **Vervallen** | Het bericht is achterhaald en wordt niet opnieuw verstuurd. |
 
-Bij een fout kun je, als de provider is gekoppeld, **Opnieuw** kiezen. Controleer daarna de nieuwe status.
+Bij een fout kun je, als de provider is gekoppeld en opnieuw versturen is toegestaan, **Opnieuw** kiezen. Controleer daarna de nieuwe status. Bij twijfel over ontvangst controleer je bij de ontvanger of het bericht is aangekomen.
+
+### Een onbekende verzendstatus vastleggen
+
+Kies bij **Verzendstatus onbekend** eerst **Status vastleggen**. Controleer daadwerkelijk bij de maildienst wat er met de verzendopdracht is gebeurd. Leg alleen een uitkomst vast die je daar hebt kunnen bevestigen:
+
+1. Kies **Geaccepteerd door de maildienst** of **Niet verzonden volgens de maildienst**.
+2. Vul een referentie of toelichting van 10 tot 500 tekens in, bijvoorbeeld wat je hebt gecontroleerd en de bijbehorende berichtreferentie.
+3. Vink **Ik heb de verzendstatus bij de maildienst gecontroleerd** aan.
+4. Kies **Gecontroleerde status opslaan**.
+
+Bij **Geaccepteerd** krijgt het bericht de status **Verstuurd**. Dit blijft een bevestiging van acceptatie door de maildienst, geen aflevergarantie. Bij **Niet verzonden** wordt opnieuw versturen beschikbaar. Er wordt dan **niets automatisch opnieuw verstuurd**; daarvoor kies je daarna zelf **Opnieuw**. Blijft de uitkomst onzeker, sluit het venster zonder een status vast te leggen.
 
 Zonder gekoppelde mailprovider toont het beheer een melding. Dan worden geen bevestigingen of herinneringen verstuurd. Afspraken blijven bewaard; facturen kun je als PDF downloaden en zelf overhandigen. Alleen herinneringen aanzetten in Instellingen regelt de externe mailconfiguratie niet.
 

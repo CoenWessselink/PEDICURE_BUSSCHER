@@ -237,3 +237,85 @@ test('public endpoints never expose admin records and stale replay keys cannot d
   assert.equal(detail.data.appointment.clientEmail, undefined);
   assert.equal(detail.data.appointment.notes, undefined);
 });
+
+test('reassigning an appointment immediately revokes the former customer link, including a recipient without email', async () => {
+  const { env, services, date } = await practice();
+  const request = booking(services[0].id, date), booked = (await api(env, '/api/public/bookings', 'POST', request, false)).data;
+  const other = (await api(env, '/api/admin/clients', 'POST', { name: 'Andere klant', email: 'other@example.test', phone: '0622222222' })).data.item;
+  const reassigned = await api(env, `/api/admin/appointments/${booked.appointment.id}`, 'PATCH', { clientId: other.id });
+  assert.equal(reassigned.status, 200);
+  assert.equal((await api(env, `/api/public/appointment?token=${booked.manageToken}`, 'GET', undefined, false)).status, 404);
+  assert.equal((await api(env, '/api/public/appointment', 'PATCH', { token: booked.manageToken, action: 'cancel' }, false)).status, 404);
+  assert.equal((await api(env, '/api/public/bookings', 'POST', request, false)).data.code, 'ALREADY_BOOKED');
+  const oldMail = env.DB.sqlite.prepare("SELECT status FROM outbox WHERE kind='appointment_confirmation'").get();
+  assert.equal(oldMail.status, 'cancelled');
+  const nextMail = env.DB.sqlite.prepare("SELECT to_email,payload_json FROM outbox WHERE kind='appointment_changed' AND status='pending'").get(), payload = JSON.parse(nextMail.payload_json);
+  assert.equal(nextMail.to_email, other.email); assert.equal(payload.clientId, other.id);
+  assert.equal((await api(env, `/api/public/appointment?token=${payload.manageToken}`, 'GET', undefined, false)).data.appointment.clientName, other.name);
+  const noEmail = (await api(env, '/api/admin/clients', 'POST', { name: 'Klant zonder email', phone: '0633333333' })).data.item;
+  assert.equal((await api(env, `/api/admin/appointments/${booked.appointment.id}`, 'PATCH', { clientId: noEmail.id })).status, 200);
+  assert.equal((await api(env, `/api/public/appointment?token=${payload.manageToken}`, 'GET', undefined, false)).status, 404);
+  assert.equal(env.DB.sqlite.prepare("SELECT COUNT(*) AS n FROM outbox WHERE status='pending'").get().n, 0);
+  assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM appointment_occupancy').get().n, services[0].durationMinutes);
+});
+
+test('correcting client contacts updates future active appointments and safely renews email links without changing history', async () => {
+  const { env, services, date } = await practice({ tax: 'kor' });
+  const booked = (await api(env, '/api/public/bookings', 'POST', booking(services[0].id, date), false)).data;
+  const record = env.DB.sqlite.prepare('SELECT * FROM appointments WHERE id=?').get(booked.appointment.id);
+  const completed = (await api(env, '/api/admin/appointments', 'POST', { clientId: record.client_id, serviceId: services[1].id, date: addDays(date, 1), startTime: '10:00' })).data.appointment;
+  await api(env, `/api/admin/appointments/${completed.id}`, 'PATCH', { status: 'completed' });
+  const invoice = (await api(env, '/api/admin/invoices', 'POST', { appointmentId: completed.id })).data.invoice;
+  assert.equal((await api(env, `/api/admin/invoices/${invoice.id}/finalize`, 'POST', {})).status, 200);
+  const past = (await api(env, '/api/admin/import/appointments', 'POST', { rows: [{ clientName: record.client_name, email: record.client_email, phone: record.client_phone, serviceId: services[0].id, date: addDays(amsterdamParts().date, -1), startTime: '10:00', durationMinutes: 60, priceCents: 4250 }] })).data.items[0];
+  env.DB.sqlite.prepare("UPDATE appointments SET reminder_sent_at='2026-01-01T10:00:00Z' WHERE id=?").run(record.id);
+  const saved = await api(env, `/api/admin/clients/${record.client_id}`, 'PATCH', { name: 'Gecorrigeerde naam', email: 'correct@example.test', phone: '0644444444' });
+  assert.equal(saved.status, 200, JSON.stringify(saved.data)); assert.equal(saved.data.updatedAppointments, 1); assert.equal(saved.data.reissuedInvitations, 1);
+  const current = env.DB.sqlite.prepare('SELECT * FROM appointments WHERE id=?').get(record.id);
+  assert.equal(current.client_email, 'correct@example.test'); assert.equal(current.client_name, 'Gecorrigeerde naam'); assert.equal(current.client_phone, '0644444444'); assert.equal(current.reminder_sent_at, null);
+  assert.equal(current.date, record.date); assert.equal(current.start_minute, record.start_minute); assert.equal(current.price_cents, record.price_cents);
+  assert.equal((await api(env, `/api/public/appointment?token=${booked.manageToken}`, 'GET', undefined, false)).status, 404);
+  for (const id of [completed.id, past.id]) assert.equal(env.DB.sqlite.prepare('SELECT client_email FROM appointments WHERE id=?').get(id).client_email, record.client_email);
+  assert.equal((await api(env, `/api/admin/invoices/${invoice.id}`)).data.invoice.clientSnapshot.email, record.client_email);
+  const activeMail = env.DB.sqlite.prepare("SELECT to_email,payload_json FROM outbox WHERE status='pending' AND kind='appointment_changed'").get(), token = JSON.parse(activeMail.payload_json).manageToken;
+  assert.equal(activeMail.to_email, 'correct@example.test'); assert.equal((await api(env, `/api/public/appointment?token=${token}`, 'GET', undefined, false)).status, 200);
+  assert.equal((await api(env, `/api/admin/clients/${record.client_id}`, 'PATCH', { phone: '0655555555' })).status, 200);
+  assert.equal((await api(env, `/api/public/appointment?token=${token}`, 'GET', undefined, false)).status, 200, 'a phone correction does not invalidate a current email link');
+});
+
+test('linked drafts require explicit review after appointment changes and cannot finalize a cancelled treatment', async () => {
+  const { env, services, date } = await practice({ tax: 'kor' });
+  const booked = (await api(env, '/api/public/bookings', 'POST', booking(services[0].id, date), false)).data;
+  const draft = (await api(env, '/api/admin/invoices', 'POST', { appointmentId: booked.appointment.id })).data.invoice;
+  const other = (await api(env, '/api/admin/clients', 'POST', { name: 'Nieuwe factuurklant', email: 'billing@example.test' })).data.item;
+  await api(env, `/api/admin/appointments/${booked.appointment.id}`, 'PATCH', { clientId: other.id, priceCents: 5000 });
+  const blocked = await api(env, `/api/admin/invoices/${draft.id}/finalize`, 'POST', {});
+  assert.equal(blocked.status, 409); assert.equal(blocked.data.code, 'APPOINTMENT_DRAFT_CHANGED'); assert.ok(blocked.data.changedFields.includes('clientId')); assert.ok(blocked.data.changedFields.includes('priceCents'));
+  const unchanged = (await api(env, `/api/admin/invoices/${draft.id}`)).data;
+  assert.equal(unchanged.invoice.number, null); assert.equal(unchanged.invoice.totalCents, 4250); assert.equal(unchanged.lines[0].unitPriceCents, 4250);
+  assert.equal((await api(env, `/api/admin/invoices/${draft.id}`, 'PATCH', { clientId: other.id, lines: [{ description: 'Bewust gecontroleerde behandeling', quantity: 1, unitPriceCents: 5000 }] })).status, 200);
+  await api(env, `/api/admin/appointments/${booked.appointment.id}`, 'PATCH', { status: 'completed', notes: 'Alleen praktische wijziging' });
+  const finalized = await api(env, `/api/admin/invoices/${draft.id}/finalize`, 'POST', {});
+  assert.equal(finalized.status, 200); assert.equal(finalized.data.invoice.totalCents, 5000); assert.equal(finalized.data.invoice.clientId, other.id); assert.ok(finalized.data.invoice.number.endsWith('00001'));
+  const cancelled = (await api(env, '/api/admin/appointments', 'POST', { clientId: other.id, serviceId: services[0].id, date, startTime: '13:00' })).data.appointment;
+  const cancelledDraft = (await api(env, '/api/admin/invoices', 'POST', { appointmentId: cancelled.id })).data.invoice;
+  await api(env, `/api/admin/appointments/${cancelled.id}`, 'PATCH', { status: 'cancelled' });
+  const cancelledFinal = await api(env, `/api/admin/invoices/${cancelledDraft.id}/finalize`, 'POST', {});
+  assert.equal(cancelledFinal.status, 409); assert.equal(cancelledFinal.data.code, 'APPOINTMENT_NOT_BILLABLE');
+  const legacy = (await api(env, '/api/admin/appointments', 'POST', { clientId: other.id, serviceId: services[0].id, date, startTime: '15:00' })).data.appointment;
+  const legacyDraft = (await api(env, '/api/admin/invoices', 'POST', { appointmentId: legacy.id })).data.invoice;
+  env.DB.sqlite.prepare('DELETE FROM invoice_appointment_bases WHERE invoice_id=?').run(legacyDraft.id);
+  assert.equal((await api(env, `/api/admin/invoices/${legacyDraft.id}/finalize`, 'POST', {})).data.code, 'APPOINTMENT_DRAFT_CHANGED');
+  assert.equal((await api(env, `/api/admin/invoices/${legacyDraft.id}`, 'PATCH', { notes: 'Gecontroleerd bestaand concept' })).status, 200);
+  const legacyFinal = await api(env, `/api/admin/invoices/${legacyDraft.id}/finalize`, 'POST', {});
+  assert.equal(legacyFinal.status, 200); assert.ok(legacyFinal.data.invoice.number.endsWith('00002'));
+});
+
+test('appointment import rejects missing original duration or price without substituting current service defaults', async () => {
+  const { env, services, date } = await practice();
+  const source = { clientName: 'Bronklant', email: 'source@example.test', phone: '0612345678', serviceId: services[0].id, date, startTime: '10:00' };
+  const invalid = await api(env, '/api/admin/import/appointments', 'POST', { rows: [{ ...source, priceCents: 4250 }, { ...source, startTime: '13:00', durationMinutes: 60 }] });
+  assert.equal(invalid.status, 400); assert.equal(invalid.data.errors.length, 2);
+  assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM appointments').get().n, 0);
+  assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM clients').get().n, 0);
+});

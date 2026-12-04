@@ -49,6 +49,7 @@ test('compiled Cloudflare Worker: authentication, booking races, administration 
   await t.test('one-time owner setup, secure cookie and same-origin protection', async () => {
     const before = await call('/api/auth/session');
     assert.equal(before.status, 200); assert.equal(before.data.needsSetup, true); assert.equal(before.data.authenticated, false);
+    assert.equal(before.data.recoveryAvailable, false, 'no mail provider means no recovery delivery promise');
     const unauthorized = await call('/api/admin/clients');
     assert.equal(unauthorized.status, 401); assert.equal(unauthorized.data.items, undefined);
     assert.match(unauthorized.headers.get('cache-control'), /no-store/);

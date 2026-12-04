@@ -22,6 +22,8 @@ Klanten kiezen een behandeling, beschikbaar moment en contactgegevens en bevesti
 | Overzicht | Gefactureerd, ontvangen, geplande waarde, openstaande saldi, bezetting en CSV-export. |
 | Instellingen | Praktijk, behandelingen, rooster, uitzonderingen, boekingsregels, fiscaliteit, imports, exports en wachtwoord. |
 
+De kaart **Praktijk afronden** leidt naar de nog ontbrekende instellingen. Bij een verlopen sessie blijven open formulieren in het huidige venster staan; opnieuw aanmelden herhaalt geen eerdere opslagopdracht. E-mailherstel voor het beheeraccount gebruikt een eenmalige koppeling van 30 minuten, zodra de mailvoorziening actief is.
+
 De administratie ondersteunt facturatie en betaalregistraties. Een volledig grootboek, automatische btw-aangifte, automatische incasso en bankkoppeling zijn niet ingebouwd. Een betaling of terugbetaling registreren voert geen banktransactie uit.
 
 ## Inrichting vóór online boeken
@@ -51,11 +53,12 @@ De build schrijft afzonderlijke publieke HTML-pagina's met bruikbare inhoud vó�
 | `src/api.js`, `src/main.jsx` | Gedeelde API-aanroepen, opmaak en applicatiestart. |
 | `server/domain.js`, `server/schema.sql` | Beschikbaarheid, afspraken, klanten, facturen, imports en bedrijfsgegevens. |
 | `server/auth.js`, `server/auth-schema.sql` | Eerste eigenaar, aanmelden, sessies en wachtwoord. |
-| `server/mail.js`, `server/scheduler.js` | Verzendwachtrij en herinneringen. |
+| `server/mail.js`, `server/mail-config.js`, `server/scheduler.js` | Verzendwachtrij, providerkeuze en herinneringen. |
+| `server/email-worker.js`, `wrangler.mail.jsonc` | Voorbereide private Cloudflare-maildienst, pas koppelen na domein- en plancontrole. |
 | `server/pdf.js`, `server/worker.js` | PDF-uitvoer, API-routing en toegangscontrole. |
 | `scripts/build.mjs` | Productiebundel, publieke HTML-pagina's en SEO-bestanden. |
 | `wrangler.jsonc`, `wrangler.scheduler.jsonc` | Cloudflare-applicatie en scheduler. |
-| `tests/domain.test.js`, `tests/runtime.test.js` | Domeintests en integratie met de gecompileerde Worker/D1-runtime. |
+| `tests/*.test.js` | Domein, gecompileerde Worker/D1, wachtwoordherstel, berichtwachtrij en private mailtransportcontracten. |
 
 ## Installeren, bouwen en testen
 
@@ -94,6 +97,7 @@ Een werkende installatie heeft de juiste Pages-applicatie, D1-binding en beide d
 | `SETUP_TOKEN_HASH`, `SETUP_EXPIRES_AT` | Beveiliging en geldigheid van de eerste activatiekoppeling. |
 | `APP_ENV` | Omgevingsaanduiding. |
 | `RESEND_API_KEY`, `MAIL_FROM` | Mailprovider en toegestaan afzenderadres. |
+| `MAILER`, `MAILER_READY` | Alternatieve private Cloudflare-servicebinding; activeren na bevestigde domein- en accountconfiguratie. |
 | `CRON_SECRET` | Authenticatie van de interne verzendopdracht. |
 | `PRACTICE_ORIGIN` | Websiteadres waarop de scheduler de verzendopdracht uitvoert. |
 

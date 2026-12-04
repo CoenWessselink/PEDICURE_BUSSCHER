@@ -190,9 +190,11 @@ function clientInsert(env, c) { return stmt(env, 'INSERT INTO clients(id,name,em
 function appointmentInsert(env, a, tokenHash = null) { return stmt(env, 'INSERT INTO appointments(id,client_id,service_id,client_name,client_email,client_phone,service_name,date,start_minute,end_minute,occupied_end_minute,duration_minutes,buffer_minutes,price_cents,status,notes,source,manage_token_hash,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', a.id, a.clientId, a.serviceId, a.clientName, a.clientEmail, a.clientPhone, a.serviceName, a.date, timeToMinute(a.startTime), timeToMinute(a.endTime, true), timeToMinute(a.endTime, true) + a.bufferMinutes, a.durationMinutes, a.bufferMinutes, a.priceCents, a.status, a.notes, a.source, tokenHash, a.createdAt, a.updatedAt); }
 function notification(env, kind, a, settings, manageToken) {
   if (!a.clientEmail) return null;
-  return stmt(env, 'INSERT INTO outbox(id,kind,to_email,payload_json,status,created_at) VALUES(?,?,?,?,?,?)', uid(), kind, a.clientEmail, JSON.stringify({ appointmentId: a.id, date: a.date, startTime: a.startTime, status: a.status, revision: a.revision || 0, appointmentRevision: a.revision || 0, appointment: publicAppointment(a), practice: settings.practice, manageToken: manageToken || undefined, cancelHours: settings.cancelHours }), 'pending', timestamp());
+  return stmt(env, 'INSERT INTO outbox(id,kind,to_email,payload_json,status,created_at) VALUES(?,?,?,?,?,?)', uid(), kind, a.clientEmail, JSON.stringify({ appointmentId: a.id, clientId: a.clientId, date: a.date, startTime: a.startTime, status: a.status, revision: a.revision || 0, appointmentRevision: a.revision || 0, appointment: publicAppointment(a), practice: settings.practice, manageToken: manageToken || undefined, cancelHours: settings.cancelHours }), 'pending', timestamp());
 }
 const cleanStatements = list => list.filter(Boolean);
+function cancelAppointmentMail(env, id) { return stmt(env, "UPDATE outbox SET status='cancelled',error='Dit bericht is vervallen door een wijziging van de afspraak of contactgegevens.',next_attempt_at=NULL WHERE status IN ('pending','failed') AND kind IN ('appointment_confirmation','appointment_changed','appointment_cancelled','appointment_reminder') AND json_extract(payload_json,'$.appointmentId')=?", id); }
+function expireBookingReplay(env, id) { return stmt(env, "UPDATE booking_requests SET response_json='{}',expires_at=? WHERE appointment_id=?", new Date(Date.now() - 1).toISOString(), id); }
 
 function calendarGuard(env, settings) {
   const guard = guardStatements(env);
@@ -207,6 +209,40 @@ function validateClient(input, old = {}) {
     city: string(input.city ?? old.city, 'Plaats', 100), notes: string(input.notes ?? old.notes, 'Praktische notities', 4000),
     archived: input.archived == null ? !!old.archived : bool(input.archived, 'Gearchiveerd'), createdAt: old.createdAt || now, updatedAt: now
   };
+}
+async function updateClient(env, id, input, user) {
+  const old = await clientOf(env, id), client = validateClient(input, old), settings = await settingsOf(env);
+  const contactChanged = ['name', 'email', 'phone'].some(key => client[key] !== old[key]), emailChanged = client.email !== old.email;
+  const nowLocal = amsterdamParts(), currentMinute = timeToMinute(nowLocal.time);
+  const futurePredicate = "client_id=? AND status IN ('scheduled','arrived') AND (date>? OR (date=? AND start_minute>=?))";
+  const futureValues = [id, nowLocal.date, nowLocal.date, currentMinute];
+  const appointments = contactChanged ? (await rows(env, `SELECT * FROM appointments WHERE ${futurePredicate}`, ...futureValues)).map(mapAppointment) : [];
+  const clientGuard = guardStatements(env), statements = [
+    ...calendarGuard(env, settings),
+    stmt(env, 'UPDATE clients SET name=?,email=?,phone=?,address=?,postal_code=?,city=?,notes=?,archived=?,updated_at=? WHERE id=? AND updated_at=? AND name=? AND email=? AND phone=?', client.name, client.email, client.phone, client.address, client.postalCode, client.city, client.notes, client.archived ? 1 : 0, client.updatedAt, client.id, old.updatedAt, old.name, old.email, old.phone),
+    clientGuard.check, clientGuard.clear
+  ];
+  if (contactChanged) {
+    // Detect a new booking that committed after the affected appointments were read.
+    // After this transaction the calendar version rejects bookings read beforehand.
+    const countId = uid();
+    statements.push(stmt(env, `INSERT INTO mutation_guards(id,valid) VALUES(?,CASE WHEN (SELECT COUNT(*) FROM appointments WHERE ${futurePredicate})=? THEN 1 ELSE 0 END)`, countId, ...futureValues, appointments.length), stmt(env, 'DELETE FROM mutation_guards WHERE id=?', countId), stmt(env, 'UPDATE practice_settings SET revision=revision+1 WHERE id=1'));
+  }
+  let reissuedInvitations = 0;
+  for (const appointment of appointments) {
+    const token = emailChanged ? newToken() : null, tokenHash = token ? await digest(token) : null;
+    const guard = guardStatements(env);
+    statements.push(stmt(env, 'UPDATE appointments SET client_name=?,client_email=?,client_phone=?,manage_token_hash=COALESCE(?,manage_token_hash),reminder_sent_at=CASE WHEN ?=1 THEN NULL ELSE reminder_sent_at END,revision=revision+1,updated_at=? WHERE id=? AND client_id=? AND revision=?', client.name, client.email, client.phone, tokenHash, emailChanged ? 1 : 0, timestamp(), appointment.id, id, appointment.revision), guard.check, guard.clear);
+    if (emailChanged) {
+      statements.push(cancelAppointmentMail(env, appointment.id), expireBookingReplay(env, appointment.id));
+      const notice = notification(env, 'appointment_changed', { ...appointment, clientName: client.name, clientEmail: client.email, clientPhone: client.phone, revision: appointment.revision + 1 }, settings, token);
+      if (notice) { statements.push(notice); reissuedInvitations++; }
+    }
+  }
+  statements.push(audit(env, user, 'client.update', client.id, { affectedAppointments: appointments.length, renewedLinks: emailChanged ? appointments.length : 0 }));
+  try { await env.DB.batch(statements); }
+  catch (error) { if (isConstraint(error)) fail('De klant of een gekoppelde afspraak is inmiddels gewijzigd. Herlaad de klantkaart en probeer opnieuw.', 409, 'CLIENT_CONFLICT'); throw error; }
+  return response({ item: client, client, updatedAppointments: appointments.length, reissuedInvitations });
 }
 export function validateService(input, old = {}) {
   const service = {
@@ -381,6 +417,7 @@ async function updateAppointment(env, id, input, user, publicToken = null) {
   const appointment = makeAppointment(client, service, updatedInput, old.source, old);
   if (!serviceChanged) appointment.serviceName = old.serviceName;
   const moved = appointment.date !== old.date || appointment.startTime !== old.startTime || appointment.durationMinutes !== old.durationMinutes || appointment.bufferMinutes !== old.bufferMinutes;
+  const identityChanged = appointment.clientId !== old.clientId || appointment.clientEmail !== old.clientEmail;
   const reactivated = ACTIVE.has(appointment.status) && !ACTIVE.has(old.status);
   if (moved || reactivated) {
     if (ACTIVE.has(appointment.status)) await validateAppointmentTime(env, settings, appointment, { skipId: old.id, isPublic: !!publicToken });
@@ -388,18 +425,22 @@ async function updateAppointment(env, id, input, user, publicToken = null) {
   const linkedInvoice = await one(env, "SELECT id FROM invoices WHERE appointment_id=? AND status!='draft' LIMIT 1", id);
   if (linkedInvoice && (appointment.clientId !== old.clientId || appointment.serviceId !== old.serviceId || appointment.priceCents !== old.priceCents)) fail('Bij deze afspraak hoort een definitieve factuur. Corrigeer financiële wijzigingen via een creditfactuur.', 409, 'INVOICED_APPOINTMENT');
   const cancelled = appointment.status === 'cancelled' && old.status !== 'cancelled';
-  const shouldNotify = (moved || cancelled || reactivated) && appointment.clientEmail;
-  const token = shouldNotify ? (publicToken || newToken()) : null;
+  const identityNotice = identityChanged && ['scheduled', 'arrived'].includes(appointment.status) && localInstant(appointment.date, appointment.startTime) >= Date.now();
+  const shouldNotify = (moved || cancelled || reactivated || identityNotice) && appointment.clientEmail;
+  // A former customer's bearer link must stop working even if the new customer
+  // has no email address, or the appointment has already been completed.
+  const token = identityChanged ? newToken() : shouldNotify ? (publicToken || newToken()) : null;
   const tokenHash = token ? await digest(token) : null;
   const guard = guardStatements(env);
   try {
     await env.DB.batch(cleanStatements([
       ...calendarGuard(env, settings),
-      stmt(env, 'UPDATE appointments SET client_id=?,service_id=?,client_name=?,client_email=?,client_phone=?,service_name=?,date=?,start_minute=?,end_minute=?,occupied_end_minute=?,duration_minutes=?,buffer_minutes=?,price_cents=?,status=?,notes=?,manage_token_hash=COALESCE(?,manage_token_hash),revision=revision+1,reminder_sent_at=CASE WHEN ?=1 THEN NULL ELSE reminder_sent_at END,updated_at=? WHERE id=? AND revision=?', appointment.clientId, appointment.serviceId, appointment.clientName, appointment.clientEmail, appointment.clientPhone, appointment.serviceName, appointment.date, timeToMinute(appointment.startTime), timeToMinute(appointment.endTime, true), timeToMinute(appointment.endTime, true) + appointment.bufferMinutes, appointment.durationMinutes, appointment.bufferMinutes, appointment.priceCents, appointment.status, appointment.notes, tokenHash, moved ? 1 : 0, timestamp(), id, old.revision),
+      stmt(env, 'UPDATE appointments SET client_id=?,service_id=?,client_name=?,client_email=?,client_phone=?,service_name=?,date=?,start_minute=?,end_minute=?,occupied_end_minute=?,duration_minutes=?,buffer_minutes=?,price_cents=?,status=?,notes=?,manage_token_hash=COALESCE(?,manage_token_hash),revision=revision+1,reminder_sent_at=CASE WHEN ?=1 THEN NULL ELSE reminder_sent_at END,updated_at=? WHERE id=? AND revision=?', appointment.clientId, appointment.serviceId, appointment.clientName, appointment.clientEmail, appointment.clientPhone, appointment.serviceName, appointment.date, timeToMinute(appointment.startTime), timeToMinute(appointment.endTime, true), timeToMinute(appointment.endTime, true) + appointment.bufferMinutes, appointment.durationMinutes, appointment.bufferMinutes, appointment.priceCents, appointment.status, appointment.notes, tokenHash, moved || identityChanged || reactivated ? 1 : 0, timestamp(), id, old.revision),
       guard.check, stmt(env, 'DELETE FROM appointment_occupancy WHERE appointment_id=?', id), ACTIVE.has(appointment.status) ? occupancyInsert(env, appointment) : null,
-      (moved || appointment.status !== old.status) ? stmt(env, "UPDATE outbox SET status='cancelled',error='Dit bericht is vervallen door een wijziging van de afspraak.',next_attempt_at=NULL WHERE status IN ('pending','failed') AND kind IN ('appointment_confirmation','appointment_changed','appointment_cancelled','appointment_reminder') AND json_extract(payload_json,'$.appointmentId')=?", id) : null,
+      (moved || appointment.status !== old.status || identityChanged) ? cancelAppointmentMail(env, id) : null,
+      identityChanged ? expireBookingReplay(env, id) : null,
       shouldNotify ? notification(env, cancelled ? 'appointment_cancelled' : 'appointment_changed', { ...appointment, revision: old.revision + 1 }, settings, token) : null,
-      audit(env, user, 'appointment.update', id, { fromStatus: old.status, status: appointment.status, moved }), guard.clear
+      audit(env, user, 'appointment.update', id, { fromStatus: old.status, status: appointment.status, moved, identityChanged }), guard.clear
     ]));
   } catch (error) { if (isConstraint(error)) fail('De afspraak of beschikbaarheid is inmiddels gewijzigd. Herlaad de agenda.', 409, 'APPOINTMENT_CONFLICT'); throw error; }
   appointment.revision = old.revision + 1;
@@ -464,11 +505,21 @@ export async function getInvoiceDetail(env, id) {
 function invoiceInsert(env, data) {
   return stmt(env, 'INSERT INTO invoices(id,client_id,appointment_id,status,subtotal_cents,tax_cents,total_cents,notes,tax_mode,vat_rate,lines_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', data.id, data.clientId, data.appointmentId, 'draft', data.subtotalCents, data.taxCents, data.totalCents, data.notes, data.taxMode, data.vatRate, JSON.stringify(data.lines), data.createdAt, data.updatedAt);
 }
+function appointmentInvoiceBasis(appointment) {
+  return Object.fromEntries(['clientId', 'serviceId', 'serviceName', 'date', 'startTime', 'durationMinutes', 'priceCents'].map(key => [key, appointment[key]]));
+}
+function saveInvoiceBasis(env, invoiceId, appointment) {
+  const now = timestamp();
+  return stmt(env, 'INSERT INTO invoice_appointment_bases(invoice_id,appointment_id,snapshot_json,created_at,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(invoice_id) DO UPDATE SET appointment_id=excluded.appointment_id,snapshot_json=excluded.snapshot_json,updated_at=excluded.updated_at', invoiceId, appointment.id, JSON.stringify(appointmentInvoiceBasis(appointment)), now, now);
+}
+function requireBillableAppointment(appointment) {
+  if (['cancelled', 'no_show'].includes(appointment.status)) fail('De gekoppelde afspraak is geannuleerd of als niet verschenen geregistreerd. Dit concept kan niet als uitgevoerde behandeling definitief worden gemaakt. Controleer de afspraak; maak een eventuele annuleringspost alleen als afzonderlijk, expliciet omschreven concept.', 409, 'APPOINTMENT_NOT_BILLABLE', { appointmentId: appointment.id });
+}
 async function createInvoice(env, input, user) {
   const settings = await settingsOf(env);
   let appointment = null;
   if (input.appointmentId) appointment = await getAppointmentRecord(env, input.appointmentId);
-  if (appointment && ['cancelled', 'no_show'].includes(appointment.status)) fail('Maak voor een geannuleerde of niet nagekomen afspraak alleen een afzonderlijk, expliciet omschreven concept aan.', 409, 'APPOINTMENT_NOT_COMPLETED');
+  if (appointment) requireBillableAppointment(appointment);
   const clientId = input.clientId || appointment?.clientId;
   const client = await clientOf(env, clientId);
   if (appointment && clientId !== appointment.clientId) fail('Klant en afspraak horen niet bij elkaar.');
@@ -479,7 +530,7 @@ async function createInvoice(env, input, user) {
   const inputLines = input.lines || (appointment ? [{ description: `${appointment.serviceName} — ${appointment.date}`, quantity: 1, unitPriceCents: appointment.priceCents }] : null);
   const amounts = calculateInvoiceLines(inputLines, settings.taxMode, settings.vatRate), now = timestamp();
   const data = { id: uid(), clientId: client.id, appointmentId: appointment?.id || null, notes: string(input.notes, 'Factuurnotities', 3000), taxMode: settings.taxMode, vatRate: settings.vatRate, ...amounts, createdAt: now, updatedAt: now };
-  try { await env.DB.batch([invoiceInsert(env, data), audit(env, user, 'invoice.create', data.id)]); }
+  try { await env.DB.batch(cleanStatements([invoiceInsert(env, data), appointment ? saveInvoiceBasis(env, data.id, appointment) : null, audit(env, user, 'invoice.create', data.id)])); }
   catch (error) { if (isConstraint(error)) fail('Voor deze afspraak bestaat inmiddels een factuur. Herlaad het overzicht.', 409, 'INVOICE_EXISTS'); throw error; }
   const invoice = (await getInvoiceDetail(env, data.id)).invoice;
   return response({ invoice, item: invoice }, 201);
@@ -488,15 +539,17 @@ async function updateDraft(env, id, input, user) {
   const row = await invoiceRow(env, id);
   if (row.status !== 'draft') fail('Een definitieve factuur kan alleen met een creditfactuur worden gecorrigeerd.', 409, 'INVOICE_IMMUTABLE');
   const settings = await settingsOf(env), client = await clientOf(env, input.clientId || row.client_id);
+  let appointment = null;
   if (row.appointment_id) {
-    const appointment = await getAppointmentRecord(env, row.appointment_id);
+    appointment = await getAppointmentRecord(env, row.appointment_id);
+    requireBillableAppointment(appointment);
     if (appointment.clientId !== client.id) fail('De klant moet overeenkomen met de gekoppelde afspraak.');
   }
   const amounts = calculateInvoiceLines(input.lines || parse(row.lines_json), settings.taxMode, settings.vatRate);
   const guard = guardStatements(env);
-  try { await env.DB.batch([
-    stmt(env, "UPDATE invoices SET client_id=?,subtotal_cents=?,tax_cents=?,total_cents=?,notes=?,tax_mode=?,vat_rate=?,lines_json=?,revision=revision+1,updated_at=? WHERE id=? AND status='draft' AND revision=?", client.id, amounts.subtotalCents, amounts.taxCents, amounts.totalCents, string(input.notes ?? row.notes, 'Factuurnotities', 3000), settings.taxMode, settings.vatRate, JSON.stringify(amounts.lines), timestamp(), id, row.revision), guard.check, audit(env, user, 'invoice.update_draft', id), guard.clear
-  ]); } catch (error) { if (isConstraint(error)) fail('Dit concept is inmiddels gewijzigd. Herlaad de factuur.', 409, 'INVOICE_CONFLICT'); throw error; }
+  try { await env.DB.batch(cleanStatements([
+    stmt(env, "UPDATE invoices SET client_id=?,subtotal_cents=?,tax_cents=?,total_cents=?,notes=?,tax_mode=?,vat_rate=?,lines_json=?,revision=revision+1,updated_at=? WHERE id=? AND status='draft' AND revision=?", client.id, amounts.subtotalCents, amounts.taxCents, amounts.totalCents, string(input.notes ?? row.notes, 'Factuurnotities', 3000), settings.taxMode, settings.vatRate, JSON.stringify(amounts.lines), timestamp(), id, row.revision), guard.check, appointment ? saveInvoiceBasis(env, id, appointment) : null, audit(env, user, 'invoice.update_draft', id), guard.clear
+  ])); } catch (error) { if (isConstraint(error)) fail('Dit concept is inmiddels gewijzigd. Herlaad de factuur.', 409, 'INVOICE_CONFLICT'); throw error; }
   const invoice = (await getInvoiceDetail(env, id)).invoice;
   return response({ invoice, item: invoice });
 }
@@ -516,15 +569,30 @@ async function finalizeInvoice(env, id, user) {
   const settings = await settingsOf(env);
   requireInvoiceConfiguration(settings);
   const client = await clientOf(env, row.client_id), issueDate = amsterdamParts().date;
+  let appointment = null;
+  if (row.appointment_id) {
+    appointment = await getAppointmentRecord(env, row.appointment_id);
+    requireBillableAppointment(appointment);
+    const stored = await one(env, 'SELECT snapshot_json FROM invoice_appointment_bases WHERE invoice_id=?', id);
+    const basis = parse(stored?.snapshot_json), current = appointmentInvoiceBasis(appointment);
+    const changedFields = basis ? Object.keys(current).filter(key => current[key] !== basis[key]) : [];
+    if (row.client_id !== appointment.clientId && !changedFields.includes('clientId')) changedFields.push('clientId');
+    if (!basis || changedFields.length) {
+      const labels = { clientId: 'klant', serviceId: 'behandeling', serviceName: 'behandelnaam', date: 'afspraakdatum', startTime: 'tijd', durationMinutes: 'behandelduur', priceCents: 'afspraakprijs' };
+      fail(basis ? `De gekoppelde afspraak is gewijzigd (${changedFields.map(key => labels[key]).join(', ')}). Open het concept, controleer de klant en factuurregels en sla het opnieuw op voordat u definitief maakt.` : 'De afspraakbasis van dit bestaande concept moet nog worden gecontroleerd. Open het concept, controleer de klant en factuurregels en sla het opnieuw op voordat u definitief maakt.', 409, 'APPOINTMENT_DRAFT_CHANGED', { appointmentId: appointment.id, changedFields, currentAppointment: current });
+    }
+  }
   const clientSnapshot = { id: client.id, name: client.name, email: client.email, phone: client.phone, address: client.address, postalCode: client.postalCode, city: client.city };
   const amounts = calculateInvoiceLines(parse(row.lines_json), settings.taxMode, settings.vatRate);
   // Belastingdienst: the simplified-invoice ceiling is EUR 100 INCLUDING VAT.
   // Above this ceiling, require the recipient's full details before numbering.
   const missingClientFields = ['name', 'address', 'postalCode', 'city'].filter(field => !String(client[field] || '').trim());
   if (amounts.totalCents > 10000 && missingClientFields.length) fail('Voor een factuur boven € 100 inclusief btw zijn de volledige naam, het adres, de postcode en de plaats van de klant nodig. Vul deze gegevens aan in de klantkaart en probeer opnieuw.', 409, 'CLIENT_INVOICE_DETAILS_MISSING', { clientId: client.id, missingFields: missingClientFields });
-  const { scope, prefix } = sequenceParts(settings, issueDate), now = timestamp(), guard = guardStatements(env);
+  const { scope, prefix } = sequenceParts(settings, issueDate), now = timestamp(), guard = guardStatements(env), clientGuard = guardStatements(env), appointmentGuard = guardStatements(env);
   try { await env.DB.batch([
     ...calendarGuard(env, settings),
+    stmt(env, 'UPDATE clients SET updated_at=updated_at WHERE id=? AND updated_at=? AND name=? AND email=? AND phone=? AND address=? AND postal_code=? AND city=?', client.id, client.updatedAt, client.name, client.email, client.phone, client.address, client.postalCode, client.city), clientGuard.check, clientGuard.clear,
+    ...(appointment ? [stmt(env, 'UPDATE appointments SET revision=revision WHERE id=? AND revision=?', appointment.id, appointment.revision), appointmentGuard.check, appointmentGuard.clear] : []),
     stmt(env, 'INSERT OR IGNORE INTO invoice_sequences(scope,next_number) VALUES(?,?)', scope, settings.invoiceNextNumber),
     stmt(env, 'UPDATE invoice_sequences SET next_number=next_number+1 WHERE scope=?', scope),
     stmt(env, "UPDATE invoices SET number=? || printf('%05d',(SELECT next_number-1 FROM invoice_sequences WHERE scope=?)),status='final',issue_date=?,due_date=?,subtotal_cents=?,tax_cents=?,total_cents=?,client_snapshot_json=?,practice_snapshot_json=?,tax_mode=?,vat_rate=?,lines_json=?,finalized_at=?,updated_at=?,revision=revision+1 WHERE id=? AND status='draft' AND revision=?", prefix, scope, issueDate, addDays(issueDate, settings.paymentTermDays), amounts.subtotalCents, amounts.taxCents, amounts.totalCents, JSON.stringify(clientSnapshot), JSON.stringify(settings.practice), settings.taxMode, settings.vatRate, JSON.stringify(amounts.lines), now, now, id, row.revision),
@@ -697,10 +765,10 @@ async function importAppointments(env, input, user) {
   return response({ imported: appointments.length, clientsCreated: newClients.length, duplicates, warnings, items: appointments }, 201);
 }
 async function businessBackup(env) {
-  const names = ['practice_settings', 'services', 'clients', 'appointments', 'closures', 'invoices', 'invoice_payments', 'invoice_sequences', 'waitlist', 'outbox', 'audit_events'];
+  const names = ['practice_settings', 'services', 'clients', 'appointments', 'closures', 'invoices', 'invoice_appointment_bases', 'invoice_payments', 'invoice_sequences', 'waitlist', 'outbox', 'audit_events'];
   const tables = Object.fromEntries(await Promise.all(names.map(async name => {
     const records = await rows(env, `SELECT * FROM ${name}`);
-    if (name === 'outbox') for (const row of records) { const payload = parse(row.payload_json, {}); delete payload.manageToken; row.payload_json = JSON.stringify(payload); }
+    if (name === 'outbox') for (const row of records) { const payload = parse(row.payload_json, {}); delete payload.manageToken; delete payload.resetToken; row.payload_json = JSON.stringify(payload); }
     return [name, records];
   })));
   return new Response(JSON.stringify({ schemaVersion: 1, exportedAt: timestamp(), timezone: TZ, note: 'Business-export; authenticatie en actieve geheime afspraaklinks worden niet geëxporteerd. De bezetting kan uit afspraken worden herbouwd.', tables }, null, 2), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="joanne-backup-${amsterdamParts().date}.json"`, 'Cache-Control': 'no-store' } });
@@ -792,9 +860,7 @@ export async function handleDomain(request, env, user) {
       return response({ client, appointments, invoices });
     }
     if (match && method === 'PATCH') {
-      const client = validateClient(await body(request), await clientOf(env, match[1]));
-      await env.DB.batch([stmt(env, 'UPDATE clients SET name=?,email=?,phone=?,address=?,postal_code=?,city=?,notes=?,archived=?,updated_at=? WHERE id=?', client.name, client.email, client.phone, client.address, client.postalCode, client.city, client.notes, client.archived ? 1 : 0, client.updatedAt, client.id), audit(env, user, 'client.update', client.id)]);
-      return response({ item: client, client });
+      return await updateClient(env, match[1], await body(request), user);
     }
     if (path === '/api/admin/appointments' && method === 'GET') {
       const today = amsterdamParts().date, { from, to } = requestedRange(url, addDays(today, -31), addDays(today, 365));

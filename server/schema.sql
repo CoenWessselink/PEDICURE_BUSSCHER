@@ -108,6 +108,13 @@ CREATE TABLE IF NOT EXISTS invoices (
 CREATE UNIQUE INDEX IF NOT EXISTS one_invoice_per_appointment_idx
   ON invoices(appointment_id) WHERE appointment_id IS NOT NULL AND credit_of IS NULL AND status != 'credited';
 CREATE INDEX IF NOT EXISTS invoices_client_idx ON invoices(client_id, created_at);
+CREATE TABLE IF NOT EXISTS invoice_appointment_bases (
+  invoice_id TEXT PRIMARY KEY REFERENCES invoices(id) ON DELETE CASCADE,
+  appointment_id TEXT NOT NULL REFERENCES appointments(id),
+  snapshot_json TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS invoice_sequences (
   scope TEXT PRIMARY KEY,
   next_number INTEGER NOT NULL CHECK (next_number >= 1)

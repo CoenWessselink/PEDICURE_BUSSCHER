@@ -27,7 +27,7 @@ export default {
    const unsafe=!['GET','HEAD','OPTIONS'].includes(request.method);
    if(unsafe){if(!validOrigin(request))return secure(json({error:'Open deze handeling via de website.'},403));const length=Number(request.headers.get('content-length')||0);if(length>2_000_000)return secure(json({error:'Het bestand is te groot. Gebruik maximaal 1 MB per import.'},413));if(!(request.headers.get('content-type')||'').includes('application/json'))return secure(json({error:'Een JSON-aanvraag is vereist.'},415));const checked=await boundedJSON(request);if(checked instanceof Response)return secure(checked);request=checked;}
    const user=await getUser(request,env);
-   const auth=await handleAuth(request,env,user);if(auth)return secure(auth);
+   const auth=await handleAuth(request,env,user,{recoveryAvailable:mailReady(env)});if(auth){if(path==='/api/auth/forgot-password'&&auth.status===202&&mailReady(env))ctx?.waitUntil(dispatchOutbox(env).catch(()=>{}));return secure(auth);}
    if(path.startsWith('/api/admin/')&&!user)return secure(json({error:'Log in om uw praktijk te beheren.'},401));
    if(path==='/api/admin/system'&&user)return secure(json({version,mailConfigured:mailReady(env),environment:env.APP_ENV||'local'}));
    const match=path.match(/^\/api\/admin\/invoices\/([^/]+)\/pdf$/);

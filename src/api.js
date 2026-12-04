@@ -8,6 +8,12 @@ export async function api(path, options = {}) {
   const type = response.headers.get('content-type') || '';
   const data = type.includes('application/json') ? await response.json() : { error: await response.text() };
   if (!response.ok) {
+    // Signal expiry without retrying the request: the caller keeps its draft
+    // and a successful sign-in must never repeat an earlier mutation.
+    if (response.status === 401 && typeof window !== 'undefined' &&
+        (String(path).startsWith('/api/admin/') || path === '/api/auth/password')) {
+      window.dispatchEvent(new CustomEvent('joanne:session-expired'));
+    }
     const error = new Error(data.error || 'De aanvraag kon niet worden verwerkt. Probeer het opnieuw.');
     error.status = response.status; error.code = data.code; error.details = data; throw error;
   }
