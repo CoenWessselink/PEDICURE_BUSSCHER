@@ -157,14 +157,16 @@ Controleer na iedere import het resultaat en de werkelijke agenda. **Alle bestaa
 Ga naar **Instellingen → Online boeken**. Controleer dat:
 
 1. De werkelijke werktijden, pauzes en vrije dagen zijn ingevoerd.
-2. De bestaande agenda volledig is overgenomen en gecontroleerd.
+2. De agenda compleet is voor de periode waarin klanten online mogen boeken.
 3. Minimaal één gecontroleerde, actieve behandeling online te boeken is.
 
 Bevestig de twee controleverklaringen, zet **Klanten kunnen online een afspraak boeken** aan en kies **Opslaan**.
 
 Stel hier ook de minimale voorbereidingstijd, het aantal dagen vooruit en de termijn voor online wijzigen of annuleren in. Herinneringen kun je aan- of uitzetten en het gewenste aantal uren vooraf kiezen. Ze worden alleen daadwerkelijk verstuurd als de mailprovider en periodieke verwerking zijn ingericht.
 
-Als online boeken uit staat, zien klanten de ingestelde melding en de contactmogelijkheid. Ze zien dan geen boekbare agenda.
+Met **Online boekbaar vanaf** stel je de eerste afspraakdatum voor klanten in. De datumkeuze opent meteen bij die datum of bij vandaag als de ingangsdatum al voorbij is. Klanten kunnen ook via een rechtstreekse aanvraag geen afspraak vóór deze datum boeken of ernaartoe verplaatsen. Het aantal dagen vooruit blijft gerekend vanaf vandaag. De ingangsdatum verandert geen bestaande afspraken; beheer en import kunnen eerdere afspraken blijven vastleggen.
+
+Als online boeken uit staat, zien klanten het aanvraagformulier met behandeling, contactgegevens en voorkeursdagen. Zo'n aanvraag verschijnt bij **Vandaag → Afspraakaanvragen & wachtlijst** en reserveert nog geen tijdslot.
 
 ### Wat de klant doet
 

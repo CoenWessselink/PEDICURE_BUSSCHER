@@ -25,6 +25,7 @@ html{scroll-behavior:smooth}body{margin:0}
 @media(max-width:600px){.jb-local-home-grid{grid-template-columns:1fr;gap:28px}.jb-local-links{gap:14px 22px;margin-top:20px}.jb-local-editorial>section+section{margin-top:32px}.jb-local-location address{font-size:13px}}
 
 /* A request remains available while the practice confirms its live calendar. */
+.jb-booking-start-note{padding:12px 15px;margin-bottom:18px!important;border:1px solid #e8dadd;border-radius:6px;background:#faf5f5;font-size:13px;line-height:1.75;color:var(--jb-burgundy)!important}
 .jb-request-page .jb-booking-intro{max-width:740px;margin:0 auto 28px}
 .jb-request-page .jb-booking-intro h1{font-size:clamp(36px,4.2vw,52px)}
 .jb-request-page .jb-booking-intro>p:last-child{max-width:630px;margin:16px auto 0;font-size:14px;line-height:1.8}

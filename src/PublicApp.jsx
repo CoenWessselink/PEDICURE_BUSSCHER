@@ -17,6 +17,13 @@ function shiftDate(date, count) {
   d.setUTCDate(d.getUTCDate() + count);
   return d.toISOString().slice(0, 10);
 }
+function daysBetween(from, to) { return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000); }
+function bookingDateRange(bookingStartDate = '', advanceDays = 90) {
+  const currentDate = today();
+  const start = /^\d{4}-\d{2}-\d{2}$/.test(bookingStartDate) ? bookingStartDate : '';
+  const horizon = Number.isFinite(Number(advanceDays)) ? Math.max(0, Math.min(730, Number(advanceDays))) : 90;
+  return { currentDate, first: start > currentDate ? start : currentDate, last: shiftDate(currentDate, horizon) };
+}
 function phoneHref(phone) { return `tel:${String(phone || '').replace(/[^+\d]/g, '')}`; }
 function whatsappHref(phone) {
   let number = String(phone || '').replace(/\D/g, '');
@@ -232,35 +239,50 @@ function Policies({ privacy }) {
   </article></section></>;
 }
 
-function DateTimePicker({ serviceId, value, onChange, advanceDays = 90 }) {
-  const [offset, setOffset] = useState(0);
+function DateTimePicker({ serviceId, value, onChange, advanceDays = 90, bookingStartDate = '' }) {
+  const { currentDate, first, last } = bookingDateRange(bookingStartDate, advanceDays);
+  const rangeKey = `${serviceId}:${first}:${last}`;
+  const selectedOffset = value?.date >= first && value.date <= last ? Math.floor(daysBetween(first, value.date) / 14) * 14 : 0;
+  const [page, setPage] = useState(() => ({ key: rangeKey, offset: selectedOffset }));
+  const offset = page.key === rangeKey ? page.offset : selectedOffset;
+  useEffect(() => {
+    setPage(current => current.key === rangeKey ? current : { key: rangeKey, offset: selectedOffset });
+  }, [rangeKey, selectedOffset]);
   const [result, setResult] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [selectedDate, setSelectedDate] = useState(value?.date || '');
-  const from = shiftDate(today(), offset);
-  const daysCount = Math.max(1, Math.min(14, advanceDays - offset + 1));
-  useEffect(() => { setOffset(0); setSelectedDate(value?.date || ''); }, [serviceId]);
+  const selection = useRef(value);
+  selection.current = value;
+  const from = shiftDate(first, offset);
+  const daysCount = Math.max(0, Math.min(14, daysBetween(from, last) + 1));
+  const to = daysCount ? shiftDate(from, daysCount - 1) : from;
+  const hasNext = daysCount > 0 && to < last;
   useEffect(() => {
     let active = true;
+    if (!daysCount) { setResult([]); setSelectedDate(''); setLoading(false); setError(''); return () => { active = false; }; }
     setLoading(true); setError('');
     api(`/api/public/availability?serviceId=${encodeURIComponent(serviceId)}&from=${from}&days=${daysCount}`).then(data => {
       if (!active) return;
-      const days = data.days || [];
+      const days = (data.days || []).filter(day => day.date >= from && day.date <= to);
       setResult(days);
-      setSelectedDate(current => days.some(d => d.date === current && d.slots?.length) ? current : (days.find(d => d.slots?.length)?.date || from));
+      setSelectedDate(current => {
+        const preferred = selection.current?.date || current;
+        return days.some(d => d.date === preferred && d.slots?.length) ? preferred : (days.find(d => d.slots?.length)?.date || from);
+      });
     }).catch(e => { if (active) { setError(e.message || 'Beschikbaarheid laden is niet gelukt.'); setResult([]); } }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [serviceId, from, daysCount, retry]);
+  }, [serviceId, from, to, daysCount, retry]);
   const dates = useMemo(() => Array.from({ length: daysCount }, (_, i) => shiftDate(from, i)), [from, daysCount]);
   const slots = result.find(d => d.date === selectedDate)?.slots || [];
   const total = result.reduce((sum, d) => sum + (d.slots?.length || 0), 0);
   return <div className="jb-slot-picker">
-    <div className="jb-slot-toolbar"><button type="button" className="jb-icon-button" aria-label="Vorige twee weken" disabled={offset === 0 || loading} onClick={() => { onChange(null); setOffset(Math.max(0, offset - 14)); }}><ChevronLeft size={20} /></button><strong>{dateLabel(from, { weekday: undefined, month: 'short' })} – {dateLabel(shiftDate(from, daysCount - 1), { weekday: undefined, month: 'short' })}</strong><button type="button" className="jb-icon-button" aria-label="Volgende twee weken" disabled={offset + 14 > advanceDays || loading} onClick={() => { onChange(null); setOffset(offset + 14); }}><ChevronRight size={20} /></button></div>
-    {loading ? <Busy label="Beschikbare momenten ophalen…" /> : error ? <Message error>{error} <button type="button" className="jb-text-button" onClick={() => setRetry(retry + 1)}>Opnieuw proberen</button></Message> : <>
+    {first > currentDate && <p className="jb-booking-start-note">U kunt een afspraak plannen voor {dateLabel(first, { weekday: undefined, year: 'numeric' })} of later.</p>}
+    <div className="jb-slot-toolbar"><button type="button" className="jb-icon-button" aria-label="Vorige twee weken" disabled={!daysCount || offset === 0 || loading} onClick={() => { onChange(null); setPage({ key: rangeKey, offset: Math.max(0, offset - 14) }); }}><ChevronLeft size={20} /></button><strong>{daysCount ? <>{dateLabel(from, { weekday: undefined, month: 'short' })} – {dateLabel(to, { weekday: undefined, month: 'short' })}</> : 'Nog geen boekbare periode'}</strong><button type="button" className="jb-icon-button" aria-label="Volgende twee weken" disabled={!hasNext || loading} onClick={() => { onChange(null); setPage({ key: rangeKey, offset: offset + 14 }); }}><ChevronRight size={20} /></button></div>
+    {!daysCount ? <Message>De startdatum valt nog buiten de periode van {advanceDays} dagen vooruit. Kijk later opnieuw of neem contact op met Joanne.</Message> : loading ? <Busy label="Beschikbare momenten ophalen…" /> : error ? <Message error>{error} <button type="button" className="jb-text-button" onClick={() => setRetry(retry + 1)}>Opnieuw proberen</button></Message> : <>
       <div className="jb-date-grid" role="group" aria-label="Kies een datum">{dates.map(date => { const hasSlots = result.some(d => d.date === date && d.slots?.length); return <button type="button" key={date} disabled={!hasSlots} aria-pressed={selectedDate === date} aria-label={`${dateLabel(date)}${hasSlots ? '' : ', niet beschikbaar'}`} className={selectedDate === date && hasSlots ? 'is-selected' : ''} onClick={() => { setSelectedDate(date); if (date !== value?.date) onChange(null); }}><span>{dateLabel(date, { weekday: 'short', day: undefined, month: undefined })}</span><strong>{Number(date.slice(8))}</strong><i aria-hidden="true" /></button>; })}</div>
-      {total ? <><p className="jb-times-title">{dateLabel(selectedDate)}</p><div className="jb-time-grid" role="group" aria-label={`Beschikbare tijden op ${dateLabel(selectedDate)}`}>{slots.map(slot => <button type="button" className={value?.date === selectedDate && value?.startTime === slot.time ? 'is-selected' : ''} aria-pressed={value?.date === selectedDate && value?.startTime === slot.time} key={slot.time} onClick={() => onChange({ date: selectedDate, startTime: slot.time, endTime: slot.endTime })}>{slot.time}</button>)}</div></> : <div className="jb-empty-slots"><CalendarDays size={28} /><h3>In deze periode is er geen vrij moment.</h3><p>Bekijk de volgende twee weken of laat uw voorkeuren achter op de wachtlijst.</p></div>}
+      {total ? <><p className="jb-times-title">{dateLabel(selectedDate)}</p><div className="jb-time-grid" role="group" aria-label={`Beschikbare tijden op ${dateLabel(selectedDate)}`}>{slots.map(slot => <button type="button" className={value?.date === selectedDate && value?.startTime === slot.time ? 'is-selected' : ''} aria-pressed={value?.date === selectedDate && value?.startTime === slot.time} key={slot.time} onClick={() => onChange({ date: selectedDate, startTime: slot.time, endTime: slot.endTime })}>{slot.time}</button>)}</div></> : <div className="jb-empty-slots"><CalendarDays size={28} /><h3>In deze periode is er geen vrij moment.</h3><p>{hasNext ? 'Bekijk de volgende twee weken of laat uw voorkeuren achter op de wachtlijst.' : 'Laat uw voorkeuren achter op de wachtlijst of neem contact op met Joanne.'}</p></div>}
     </>}
   </div>;
 }
@@ -341,6 +363,7 @@ function Booking() {
   const heading = useRef(null);
   const services = config?.services?.filter(s => s.active !== false && s.onlineBookable && !s.needsReview) || [];
   const service = services.find(s => s.id === serviceId);
+  const { first: firstBookableDate, last: lastBookableDate } = bookingDateRange(config?.bookingStartDate, config?.advanceDays);
   useEffect(() => { if (service && !visit) setVisit(service.firstVisit ? 'eerste' : 'vervolg'); }, [serviceId, config]);
   useEffect(() => {
     if (!config?.bookingEnabled || !serviceId || service) return;
@@ -348,6 +371,11 @@ function Booking() {
     setError('De gekozen behandeling is niet meer online te boeken. Kies een andere behandeling of neem contact op. Uw contactgegevens blijven ingevuld.');
   }, [config, serviceId, service]);
   useEffect(() => { key.current = uuid(); }, [serviceId, slot?.date, slot?.startTime, client.name, client.email, client.phone]);
+  useEffect(() => {
+    if (!config || !slot || (slot.date >= firstBookableDate && slot.date <= lastBookableDate)) return;
+    setSlot(null); setAgreed(false); setStep(current => current > 0 ? 1 : current);
+    setError('De boekingsperiode is gewijzigd. Kies een nieuw moment. Uw contactgegevens blijven ingevuld.');
+  }, [firstBookableDate, lastBookableDate, slot?.date]);
   useEffect(() => { if (step > 0) heading.current?.focus(); }, [step]);
   function chooseVisit(value) { setVisit(value); setServiceId(''); setSlot(null); setError(''); }
   function changeStep(value) { setStep(value); setError(''); setAgreed(false); }
@@ -365,9 +393,10 @@ function Booking() {
       if (!result.appointment?.id || !result.manageToken) throw new Error('De bevestiging is niet volledig ontvangen. Probeer opnieuw; uw aanvraag wordt niet dubbel geboekt.');
       setSaved(result);
     } catch (e) {
-      if (['SLOT_TAKEN', 'CLOSED', 'TIME_PASSED'].includes(e.code)) {
+      if (['SLOT_TAKEN', 'CLOSED', 'TIME_PASSED', 'BEFORE_BOOKING_START'].includes(e.code)) {
         setSlot(null); setAgreed(false); setStep(1);
         setError(`${e.message || 'Dit moment is niet meer beschikbaar.'} Kies een andere tijd. Uw contactgegevens blijven ingevuld.`);
+        if (e.code === 'BEFORE_BOOKING_START') reload({ background: true });
       } else if (e.code === 'SERVICE_UNAVAILABLE') {
         setServiceId(''); setSlot(null); setAgreed(false); setStep(0);
         setError(e.message || 'Deze behandeling is niet meer online te boeken. Kies een andere behandeling of neem contact op.');
@@ -392,7 +421,7 @@ function Booking() {
       <nav className="jb-booking-progress" aria-label="Voortgang van uw boeking">{['Behandeling', 'Moment', 'Gegevens', 'Bevestigen'].map((name, i) => <button type="button" key={name} onClick={() => changeStep(i)} disabled={i > step || busy} className={i === step ? 'is-current' : i < step ? 'is-complete' : ''} aria-current={i === step ? 'step' : undefined}><span>{i < step ? <Check size={15} /> : i + 1}</span><strong>{name}</strong></button>)}</nav>
       <div className="jb-booking-layout"><div className="jb-booking-main"><div className="jb-step-heading"><p>Stap {step + 1} van 4</p><h2 ref={heading} tabIndex={-1}>{['Welke behandeling kiest u?', 'Wanneer komt het u uit?', 'Hoe kunnen we u bereiken?', 'Klopt uw afspraak?'][step]}</h2></div>
         {step === 0 && <><fieldset className="jb-visit-choice"><legend>Is dit uw eerste bezoek?</legend><button type="button" className={visit === 'eerste' ? 'is-selected' : ''} aria-pressed={visit === 'eerste'} onClick={() => chooseVisit('eerste')}><Heart size={21} /><span><strong>Ik kom voor het eerst</strong><small>Een kennismaking en behandeling</small></span><span className="jb-choice-dot">{visit === 'eerste' && <Check size={13} />}</span></button><button type="button" className={visit === 'vervolg' ? 'is-selected' : ''} aria-pressed={visit === 'vervolg'} onClick={() => chooseVisit('vervolg')}><Footprints size={21} /><span><strong>Ik ben al klant</strong><small>Een vervolgafspraak plannen</small></span><span className="jb-choice-dot">{visit === 'vervolg' && <Check size={13} />}</span></button></fieldset>{visit && <div className="jb-treatment-options" role="group" aria-label="Behandeling kiezen">{services.filter(s => visit === 'eerste' ? !!s.firstVisit : !s.firstVisit).map(s => <button type="button" key={s.id} className={serviceId === s.id ? 'is-selected' : ''} aria-pressed={serviceId === s.id} onClick={() => { setServiceId(s.id); setSlot(null); setError(''); }}><div><h3>{s.name}</h3><p>{s.description}</p><span><Clock3 size={14} />{s.durationMinutes} minuten</span></div><div><strong>{euros(s.priceCents)}</strong><span className="jb-choice-dot">{serviceId === s.id && <Check size={14} />}</span></div></button>)}{!services.some(s => visit === 'eerste' ? !!s.firstVisit : !s.firstVisit) && <Message>Voor deze afspraak kunt u rechtstreeks contact opnemen met Joanne.</Message>}</div>}</>}
-        {step === 1 && <><DateTimePicker serviceId={serviceId} value={slot} onChange={setSlot} advanceDays={config.advanceDays} /><div className="jb-waitlist-prompt"><span>Geen passend moment gevonden?</span><button type="button" className="jb-text-button" onClick={() => setWaitlist(!waitlist)}>Bekijk de wachtlijst</button></div>{waitlist && <Waitlist serviceId={serviceId} onClose={() => setWaitlist(false)} />}</>}
+        {step === 1 && <><DateTimePicker serviceId={serviceId} value={slot} onChange={setSlot} advanceDays={config.advanceDays} bookingStartDate={config.bookingStartDate} /><div className="jb-waitlist-prompt"><span>Geen passend moment gevonden?</span><button type="button" className="jb-text-button" onClick={() => setWaitlist(!waitlist)}>Bekijk de wachtlijst</button></div>{waitlist && <Waitlist serviceId={serviceId} onClose={() => setWaitlist(false)} />}</>}
         {step === 2 && <form id="jb-client-form" onSubmit={e => { e.preventDefault(); advance(); }} className="jb-client-form"><p>Alleen uw contactgegevens. Een account aanmaken is niet nodig.</p><label>Voor- en achternaam<input autoComplete="name" required maxLength={120} value={client.name} onChange={e => setClient({ ...client, name: e.target.value })} /></label><label>E-mailadres<input type="email" autoComplete="email" required maxLength={200} value={client.email} onChange={e => setClient({ ...client, email: e.target.value })} /><small>Voor de bevestiging en uw persoonlijke afspraaklink.</small></label><label>Telefoonnummer<input type="tel" autoComplete="tel" required minLength={8} maxLength={30} value={client.phone} onChange={e => setClient({ ...client, phone: e.target.value })} /><small>Zodat Joanne u kan bereiken als er iets verandert.</small></label><div className="jb-honeypot" aria-hidden="true"><label>Website<input tabIndex={-1} autoComplete="off" value={website} onChange={e => setWebsite(e.target.value)} /></label></div><p className="jb-fineprint">Vul hier geen medische informatie in. Bijzonderheden bespreekt u rechtstreeks met Joanne. <Link to="/privacy" target="_blank" rel="noopener">Lees de privacyverklaring.</Link></p></form>}
         {step === 3 && <form id="jb-confirm-form" onSubmit={submit}><BookingSummary compact service={service} slot={slot} client={client} edit={changeStep} /><div className="jb-confirm-note"><CalendarDays size={19} /><p>U kunt uw afspraak tot {config.cancelHours} uur vooraf zelf wijzigen of annuleren via uw persoonlijke koppeling.</p></div><label className="jb-checkbox"><input required type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} /><span>Ik heb mijn gegevens gecontroleerd en ga akkoord met de <Link to="/voorwaarden" target="_blank" rel="noopener">afspraakvoorwaarden</Link>.</span></label></form>}
         <Message error>{error}</Message><div className="jb-booking-controls">{step > 0 ? <button type="button" className="jb-back-button" disabled={busy} onClick={() => changeStep(step - 1)}><ArrowLeft size={17} />Vorige</button> : <span />}{step === 3 ? <button key="confirm-booking" className="jb-button" type="submit" form="jb-confirm-form" disabled={busy || !agreed || !service || !slot}>{busy ? <><LoaderCircle className="jb-spin" size={18} />Afspraak opslaan…</> : <>Afspraak bevestigen<Check size={18} /></>}</button> : step === 2 ? <button key="check-client" className="jb-button" type="submit" form="jb-client-form">Controleer uw afspraak<ArrowRight size={17} /></button> : <button key="next-booking-step" className="jb-button" type="button" disabled={step === 0 ? !service : !slot} onClick={advance}>Verder<ArrowRight size={17} /></button>}</div>
@@ -434,7 +463,7 @@ function BookingSuccess({ result, service }) {
 
 function ManageAppointment() {
   const { location } = useContext(RouterContext);
-  const { practice, config } = useContext(PracticeContext);
+  const { practice, config, reload } = useContext(PracticeContext);
   const token = new URLSearchParams(location.split('#')[1] || '').get('token') || '';
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(!!token);
@@ -444,6 +473,11 @@ function ManageAppointment() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const requests = useRef({ id: 0, controller: null, mutation: null });
+  const { first: firstBookableDate, last: lastBookableDate } = bookingDateRange(config?.bookingStartDate, config?.advanceDays);
+  useEffect(() => {
+    if (!config || !slot || (slot.date >= firstBookableDate && slot.date <= lastBookableDate)) return;
+    setSlot(null); setError('De boekingsperiode is gewijzigd. Kies een nieuw moment. Uw bestaande afspraak blijft staan.');
+  }, [firstBookableDate, lastBookableDate, slot?.date]);
   useEffect(() => {
     const requestId = ++requests.current.id;
     const controller = new AbortController();
@@ -471,10 +505,16 @@ function ManageAppointment() {
       setData(d => d ? { ...d, appointment: result.appointment, canChange: action === 'cancel' ? false : d.canChange } : d);
       setNotice(action === 'cancel' ? 'Uw afspraak is geannuleerd.' : 'Uw afspraak is verplaatst naar het nieuwe moment.');
       setAction(''); setSlot(null);
-    } catch (e) { if (current()) setError(e.message || 'De wijziging is niet opgeslagen. Uw bestaande afspraak blijft staan.'); }
+    } catch (e) {
+      if (current()) {
+        setError(e.message || 'De wijziging is niet opgeslagen. Uw bestaande afspraak blijft staan.');
+        if (action === 'move' && ['SLOT_TAKEN', 'CLOSED', 'TIME_PASSED', 'BEFORE_BOOKING_START'].includes(e.code)) setSlot(null);
+        if (e.code === 'BEFORE_BOOKING_START') reload({ background: true });
+      }
+    }
     finally { if (requests.current.mutation === controller) requests.current.mutation = null; if (current()) setBusy(false); }
   }
-  return <section className="jb-booking-page"><div className="jb-shell jb-manage-wrap"><p className="jb-eyebrow">Mijn afspraak</p><h1>{PAGE_META['/mijn-afspraak'][2]}</h1>{!token ? <div className="jb-soft-panel"><h2>Open uw persoonlijke afspraaklink.</h2><p>U vindt deze bij uw boekingsbevestiging. Daarmee kunt u uw afspraak bekijken en waar mogelijk wijzigen of annuleren.</p><p>Heeft u de link niet meer? <a href={phoneHref(practice.phone)}>Bel {practice.phone}</a>.</p></div> : loading ? <Busy label="Uw afspraak openen…" /> : <><Message error>{error}</Message>{data && <><Message>{notice}</Message>{data.appointment.status === 'cancelled' && <div className="jb-cancelled-state"><CalendarDays size={22} /><strong>Deze afspraak is geannuleerd.</strong></div>}<BookingSummary compact service={{ ...data.service, name: data.appointment.serviceName || data.service?.name, durationMinutes: data.appointment.durationMinutes, priceCents: data.appointment.priceCents }} slot={{ date: data.appointment.date, startTime: data.appointment.startTime }} />{data.canChange && data.appointment.status !== 'cancelled' && !action && <div className="jb-action-row"><button className="jb-button" onClick={() => { setAction('move'); setError(''); }}><CalendarDays size={17} />Afspraak verplaatsen</button><button className="jb-button jb-button-secondary" onClick={() => { setAction('cancel'); setError(''); }}>Afspraak annuleren</button></div>}{!data.canChange && data.appointment.status !== 'cancelled' && <Message>Online wijzigen is voor deze afspraak niet beschikbaar. Neem contact op via <a href={phoneHref(practice.phone)}>{practice.phone}</a>.</Message>}{action === 'move' && <div className="jb-manage-action"><h2>Kies uw nieuwe moment</h2><p>Uw bestaande afspraak blijft staan totdat de wijziging is opgeslagen.</p><DateTimePicker serviceId={data.appointment.serviceId || data.service?.id} value={slot} onChange={setSlot} advanceDays={config?.advanceDays || 90} /><div className="jb-action-row"><button className="jb-button" disabled={!slot || busy} onClick={saveAction}>{busy ? 'Wijziging opslaan…' : 'Verplaats mijn afspraak'}<ArrowRight size={17} /></button><button className="jb-text-button" disabled={busy} onClick={() => setAction('')}>Terug</button></div></div>}{action === 'cancel' && <div className="jb-manage-action"><h2>Wilt u deze afspraak annuleren?</h2><p>Na bevestigen komt het tijdstip weer beschikbaar. U kunt daarna een nieuwe afspraak maken.</p><div className="jb-action-row"><button className="jb-button" disabled={busy} onClick={saveAction}>{busy ? 'Annulering opslaan…' : 'Ja, annuleer mijn afspraak'}</button><button className="jb-text-button" disabled={busy} onClick={() => setAction('')}>Afspraak behouden</button></div></div>}{data.appointment.status !== 'cancelled' && !action && <button className="jb-inline-link jb-calendar-download" onClick={() => calendarDownload(data.appointment, practice)}><Download size={17} />Zet in mijn agenda</button>}{data.appointment.status === 'cancelled' && <ButtonLink>Een nieuwe afspraak maken</ButtonLink>}</>}</>}<p className="jb-booking-help">Een vraag over uw afspraak? <a href={phoneHref(practice.phone)}>Bel {practice.phone}</a>.</p></div></section>;
+  return <section className="jb-booking-page"><div className="jb-shell jb-manage-wrap"><p className="jb-eyebrow">Mijn afspraak</p><h1>{PAGE_META['/mijn-afspraak'][2]}</h1>{!token ? <div className="jb-soft-panel"><h2>Open uw persoonlijke afspraaklink.</h2><p>U vindt deze bij uw boekingsbevestiging. Daarmee kunt u uw afspraak bekijken en waar mogelijk wijzigen of annuleren.</p><p>Heeft u de link niet meer? <a href={phoneHref(practice.phone)}>Bel {practice.phone}</a>.</p></div> : loading ? <Busy label="Uw afspraak openen…" /> : <><Message error>{error}</Message>{data && <><Message>{notice}</Message>{data.appointment.status === 'cancelled' && <div className="jb-cancelled-state"><CalendarDays size={22} /><strong>Deze afspraak is geannuleerd.</strong></div>}<BookingSummary compact service={{ ...data.service, name: data.appointment.serviceName || data.service?.name, durationMinutes: data.appointment.durationMinutes, priceCents: data.appointment.priceCents }} slot={{ date: data.appointment.date, startTime: data.appointment.startTime }} />{data.canChange && data.appointment.status !== 'cancelled' && !action && <div className="jb-action-row"><button className="jb-button" onClick={() => { setAction('move'); setError(''); }}><CalendarDays size={17} />Afspraak verplaatsen</button><button className="jb-button jb-button-secondary" onClick={() => { setAction('cancel'); setError(''); }}>Afspraak annuleren</button></div>}{!data.canChange && data.appointment.status !== 'cancelled' && <Message>Online wijzigen is voor deze afspraak niet beschikbaar. Neem contact op via <a href={phoneHref(practice.phone)}>{practice.phone}</a>.</Message>}{action === 'move' && <div className="jb-manage-action"><h2>Kies uw nieuwe moment</h2><p>Uw bestaande afspraak blijft staan totdat de wijziging is opgeslagen.</p><DateTimePicker serviceId={data.appointment.serviceId || data.service?.id} value={slot} onChange={setSlot} advanceDays={config?.advanceDays ?? 90} bookingStartDate={config?.bookingStartDate} /><div className="jb-action-row"><button className="jb-button" disabled={!slot || busy} onClick={saveAction}>{busy ? 'Wijziging opslaan…' : 'Verplaats mijn afspraak'}<ArrowRight size={17} /></button><button className="jb-text-button" disabled={busy} onClick={() => setAction('')}>Terug</button></div></div>}{action === 'cancel' && <div className="jb-manage-action"><h2>Wilt u deze afspraak annuleren?</h2><p>Na bevestigen komt het tijdstip weer beschikbaar. U kunt daarna een nieuwe afspraak maken.</p><div className="jb-action-row"><button className="jb-button" disabled={busy} onClick={saveAction}>{busy ? 'Annulering opslaan…' : 'Ja, annuleer mijn afspraak'}</button><button className="jb-text-button" disabled={busy} onClick={() => setAction('')}>Afspraak behouden</button></div></div>}{data.appointment.status !== 'cancelled' && !action && <button className="jb-inline-link jb-calendar-download" onClick={() => calendarDownload(data.appointment, practice)}><Download size={17} />Zet in mijn agenda</button>}{data.appointment.status === 'cancelled' && <ButtonLink>Een nieuwe afspraak maken</ButtonLink>}</>}</>}<p className="jb-booking-help">Een vraag over uw afspraak? <a href={phoneHref(practice.phone)}>Bel {practice.phone}</a>.</p></div></section>;
 }
 
 function NotFound() { return <><PageIntro eyebrow="Pagina niet gevonden" title="Zullen we opnieuw beginnen?">Deze pagina bestaat niet of is verplaatst.</PageIntro><div className="jb-shell jb-not-found"><ButtonLink to="/">Naar de homepage</ButtonLink><ButtonLink to="/afspraak" secondary>Een afspraak maken</ButtonLink></div></>; }

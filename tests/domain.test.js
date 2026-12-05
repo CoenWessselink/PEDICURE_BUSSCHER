@@ -77,6 +77,27 @@ test('availability includes buffer, pauses and occupied intervals', () => {
   assert.ok(result.some(s => s.time === '13:00'));
 });
 
+test('online start date enforces 1 February with only Monday and Wednesday, without an invented lunch break', () => {
+  const settings = { ...DEFAULT_SETTINGS, bookingStartDate: '2027-02-01', weeklyHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, enabled: [1, 3].includes(weekday), blocks: [1, 3].includes(weekday) ? [{ start: '08:30', end: '16:00' }] : [] })) };
+  const service = { durationMinutes: 45, bufferMinutes: 0 }, now = Date.parse('2026-12-05T12:00:00Z');
+  const slots = (date, overrides = {}) => calculateSlots({ settings: { ...settings, ...overrides }, service, date, now });
+  assert.deepEqual(slots('2027-01-27'), [], 'a working Wednesday before the start date must remain closed online');
+  assert.ok(slots('2027-01-27', { bookingStartDate: '' }).length, 'an empty start date retains the existing calendar behavior');
+  const monday = slots('2027-02-01');
+  assert.equal(monday[0].time, '08:30'); assert.equal(monday.at(-1).time, '15:15'); assert.equal(monday.at(-1).endTime, '16:00');
+  assert.ok(monday.some(slot => slot.time === '12:00'), 'the confirmed workday has one continuous block');
+  assert.deepEqual(slots('2027-02-02'), [], 'Tuesday is not a confirmed working day');
+  assert.ok(slots('2027-02-03').length, 'Wednesday after the start date is available');
+});
+
+test('online start date is optional for legacy settings and rejects malformed dates', () => {
+  const legacy = { ...DEFAULT_SETTINGS }; delete legacy.bookingStartDate;
+  assert.equal(validateSettings({}, legacy).bookingStartDate, '');
+  assert.equal(validateSettings({ bookingStartDate: '2027-02-01' }).bookingStartDate, '2027-02-01');
+  assert.equal(validateSettings({ bookingStartDate: '' }, { ...DEFAULT_SETTINGS, bookingStartDate: '2027-02-01' }).bookingStartDate, '');
+  for (const date of ['2027-02-30', '01-02-2027', 'not-a-date', 20270201]) assert.throws(() => validateSettings({ bookingStartDate: date }), /Eerste online afspraakdatum/);
+});
+
 test('review and schedule gates reject unverified publication', () => {
   assert.throws(() => validateSettings({ ...DEFAULT_SETTINGS, bookingEnabled: true }), /werkrooster/);
   assert.throws(() => validateService({ name: 'Deel', durationMinutes: 20, priceCents: 2750, needsReview: true, onlineBookable: true }), /Bevestig eerst/);
@@ -107,6 +128,26 @@ test('real SQLite transactions prevent overlaps between different starting times
   assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM appointments').get().n, 1);
   assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM clients').get().n, 1, 'losing batch must roll back its new client too');
   assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM outbox').get().n, 1);
+});
+
+test('online start date blocks booking and moves but preserves existing appointments, cancellation and admin history', async () => {
+  const { env, services, date } = await practice();
+  const booked = await api(env, '/api/public/bookings', 'POST', booking(services[0].id, date), false);
+  assert.equal(booked.status, 201);
+  const oldSettings = (await api(env, '/api/admin/settings')).data, start = addDays(date, 7);
+  assert.equal((await api(env, '/api/admin/settings', 'PUT', { ...oldSettings, bookingStartDate: start })).status, 200);
+  assert.equal((await api(env, '/api/public/config', 'GET', undefined, false)).data.bookingStartDate, start);
+  const rejected = await api(env, '/api/public/bookings', 'POST', booking(services[0].id, date, '14:00'), false);
+  assert.equal(rejected.status, 409); assert.equal(rejected.data.code, 'BEFORE_BOOKING_START');
+  const noOpMove = await api(env, '/api/public/appointment', 'PATCH', { token: booked.data.manageToken, action: 'move', date, startTime: '10:00' }, false);
+  assert.equal(noOpMove.status, 409); assert.equal(noOpMove.data.code, 'BEFORE_BOOKING_START');
+  const unchanged = (await api(env, `/api/public/appointment?token=${booked.data.manageToken}`, 'GET', undefined, false)).data.appointment;
+  assert.equal(unchanged.date, date); assert.equal(unchanged.status, 'scheduled');
+  const clientId = env.DB.sqlite.prepare('SELECT client_id FROM appointments WHERE id=?').get(booked.data.appointment.id).client_id;
+  const admin = await api(env, '/api/admin/appointments', 'POST', { clientId, serviceId: services[0].id, date, startTime: '14:00' });
+  assert.equal(admin.status, 201, 'the online date boundary must not block staff recording existing appointments');
+  const cancelled = await api(env, '/api/public/appointment', 'PATCH', { token: booked.data.manageToken, action: 'cancel' }, false);
+  assert.equal(cancelled.status, 200); assert.equal(cancelled.data.appointment.status, 'cancelled');
 });
 
 test('new closures preserve appointments; rescheduling atomically frees original occupancy', async () => {

@@ -129,7 +129,7 @@ export function availableIntervals(settings, closures, date) {
 }
 export function calculateSlots({ settings, service, closures = [], appointments = [], date, now = Date.now(), stepMinutes = 15 }) {
   const currentDate = amsterdamParts(new Date(now)).date;
-  if (date < currentDate || date > addDays(currentDate, settings.advanceDays)) return [];
+  if (date < currentDate || (settings.bookingStartDate && date < settings.bookingStartDate) || date > addDays(currentDate, settings.advanceDays)) return [];
   const occupied = appointments.filter(a => a.date === date && ACTIVE.has(a.status)).map(a => [timeToMinute(a.startTime), timeToMinute(a.endTime, true) + a.bufferMinutes]);
   const intervals = subtractIntervals(availableIntervals(settings, closures, date), occupied);
   const length = service.durationMinutes + service.bufferMinutes;
@@ -145,7 +145,7 @@ export function calculateSlots({ settings, service, closures = [], appointments 
 export const DEFAULT_SETTINGS = {
   practice: { name: 'Joanne Busscher Pedicure', address: 'Veldovenweg 17', postalCode: '7621 GR', city: 'Borne', phone: '06-54331250', email: 'joannebusscher@live.nl', kvk: '', vatId: '', iban: '' },
   weeklyHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, enabled: [2, 3, 4].includes(weekday), blocks: [2, 3, 4].includes(weekday) ? [{ start: '09:00', end: '12:00' }, { start: '13:00', end: '17:00' }] : [] })),
-  bookingEnabled: false, scheduleConfirmed: false, existingAgendaConfirmed: false,
+  bookingEnabled: false, scheduleConfirmed: false, existingAgendaConfirmed: false, bookingStartDate: '',
   bookingNotice: 'Online afspraken maken wordt voorbereid. Bel gerust voor een afspraak.',
   cancelHours: 24, leadMinutes: 120, advanceDays: 90, invoicePrefix: 'JB', invoiceNextNumber: 1,
   paymentTermDays: 14, taxMode: 'unknown', vatRate: 21, reminderHours: 24, sendReminders: true
@@ -172,7 +172,7 @@ async function settingsOf(env) {
   const settings = parse(row?.data_json, DEFAULT_SETTINGS);
   const scope = `${settings.invoicePrefix}:${amsterdamParts().date.slice(0, 4)}`;
   const sequence = await one(env, 'SELECT next_number FROM invoice_sequences WHERE scope=?', scope);
-  return { ...settings, version: row?.revision || 0, invoiceNextNumber: Math.max(settings.invoiceNextNumber, sequence?.next_number || 1) };
+  return { ...settings, bookingStartDate: settings.bookingStartDate ?? '', version: row?.revision || 0, invoiceNextNumber: Math.max(settings.invoiceNextNumber, sequence?.next_number || 1) };
 }
 async function servicesOf(env) { return (await rows(env, 'SELECT data_json FROM services')).map(r => parse(r.data_json)).filter(Boolean).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)); }
 async function serviceOf(env, id) { const r = await one(env, 'SELECT data_json FROM services WHERE id=?', string(id, 'Behandeling', 80, true)); if (!r) fail('Behandeling niet gevonden.', 404, 'NOT_FOUND'); return parse(r.data_json); }
@@ -283,6 +283,8 @@ export function validateSettings(input, old = DEFAULT_SETTINGS) {
     return { weekday, enabled, blocks };
   }).sort((a, b) => a.weekday - b.weekday);
   for (const key of ['bookingEnabled', 'scheduleConfirmed', 'existingAgendaConfirmed', 'sendReminders']) settings[key] = bool(incoming[key], key);
+  settings.bookingStartDate = string(incoming.bookingStartDate ?? '', 'Eerste online afspraakdatum', 10);
+  if (settings.bookingStartDate) dateValue(settings.bookingStartDate, 'Eerste online afspraakdatum');
   settings.bookingNotice = string(incoming.bookingNotice, 'Boekingsmelding', 1000);
   settings.cancelHours = integer(incoming.cancelHours, 'Wijzigingstermijn', 0, 720);
   settings.leadMinutes = integer(incoming.leadMinutes, 'Minimale voorbereidingstijd', 0, 43200);
@@ -321,8 +323,15 @@ function requireBookable(settings, service) {
   if (!settings.bookingEnabled || !settings.scheduleConfirmed || !settings.existingAgendaConfirmed) fail(settings.bookingNotice || 'Online boeken is nog niet beschikbaar. Bel voor een afspraak.', 409, 'BOOKING_DISABLED');
   if (!service.active || !service.onlineBookable || service.needsReview) fail('Deze behandeling kan op dit moment niet online worden geboekt.', 409, 'SERVICE_UNAVAILABLE');
 }
+function requirePublicStartDate(settings, date) {
+  if (settings.bookingStartDate && date < settings.bookingStartDate) {
+    const start = settings.bookingStartDate.split('-').reverse().join('-');
+    fail(`Online afspraken zijn mogelijk vanaf ${start}. Kies een datum vanaf die dag.`, 409, 'BEFORE_BOOKING_START');
+  }
+}
 async function validateAppointmentTime(env, settings, a, { isPublic = false, skipId = null, allowPast = false } = {}) {
   dateValue(a.date);
+  if (isPublic) requirePublicStartDate(settings, a.date);
   const start = timeToMinute(a.startTime), occupiedEnd = start + a.durationMinutes + a.bufferMinutes;
   if (occupiedEnd > 1440) fail('De behandeling en buffertijd moeten binnen één dag passen.');
   const instant = localInstant(a.date, a.startTime);
@@ -451,7 +460,10 @@ async function publicAppointmentChange(env, input) {
   if (!['cancel', 'move'].includes(input.action)) fail('Kies annuleren of verplaatsen.');
   if (input.action === 'cancel' && appointment.status === 'cancelled') return response({ appointment: publicAppointment(appointment) });
   if (!mayChange(appointment, settings)) fail(`Online wijzigen is mogelijk tot ${settings.cancelHours} uur voor de afspraak. Neem contact op met de praktijk.`, 409, 'CHANGE_DEADLINE');
-  if (input.action === 'move') requireBookable(settings, await serviceOf(env, appointment.serviceId));
+  if (input.action === 'move') {
+    requireBookable(settings, await serviceOf(env, appointment.serviceId));
+    requirePublicStartDate(settings, dateValue(input.date));
+  }
   const next = await updateAppointment(env, appointment.id, input.action === 'cancel' ? { status: 'cancelled' } : { date: dateValue(input.date), startTime: minuteToTime(timeToMinute(input.startTime)) }, null, input.token);
   return response({ appointment: publicAppointment(next) });
 }
@@ -785,7 +797,7 @@ export async function handleDomain(request, env, user) {
     if (path === '/api/public/config' && method === 'GET') {
       const settings = await settingsOf(env), services = (await servicesOf(env)).filter(s => s.active).map(({ id, name, description, durationMinutes, bufferMinutes, priceCents, active, onlineBookable, firstVisit, needsReview, sortOrder }) => ({ id, name, description, durationMinutes, bufferMinutes, priceCents, active, onlineBookable: onlineBookable && !needsReview, firstVisit, needsReview, sortOrder }));
       const { name, address, postalCode, city, phone, email } = settings.practice;
-      return response({ practice: { name, address, postalCode, city, phone, email }, services, bookingEnabled: settings.bookingEnabled && settings.scheduleConfirmed && settings.existingAgendaConfirmed && services.some(s => s.onlineBookable), bookingNotice: settings.bookingNotice, cancelHours: settings.cancelHours, advanceDays: settings.advanceDays });
+      return response({ practice: { name, address, postalCode, city, phone, email }, services, bookingEnabled: settings.bookingEnabled && settings.scheduleConfirmed && settings.existingAgendaConfirmed && services.some(s => s.onlineBookable), bookingStartDate: settings.bookingStartDate, bookingNotice: settings.bookingNotice, cancelHours: settings.cancelHours, advanceDays: settings.advanceDays });
     }
     if (path === '/api/public/availability' && method === 'GET') {
       const settings = await settingsOf(env), service = await serviceOf(env, url.searchParams.get('serviceId'));

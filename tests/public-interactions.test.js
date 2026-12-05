@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { build } from 'esbuild';
 import { parseHTML } from 'linkedom';
 import { PUBLIC_PRACTICE, SITE_ORIGIN } from '../src/seo.js';
+import { today } from '../src/api.js';
 
 const require = createRequire(import.meta.url);
 const service = { id: 'test-intake', name: 'Test intake', description: 'Testbehandeling', durationMinutes: 45, priceCents: 4000, firstVisit: true, active: true, onlineBookable: true, needsReview: false };
@@ -20,9 +21,16 @@ function deferred() {
   return { promise, resolve, reject };
 }
 function nextDay(date) {
+  return dayOffset(date, 1);
+}
+function dayOffset(date, days) {
   const value = new Date(`${date}T12:00:00Z`);
-  value.setUTCDate(value.getUTCDate() + 1);
+  value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
+}
+function availableEveryDay(request) {
+  const from = request.url.searchParams.get('from'), days = Number(request.url.searchParams.get('days'));
+  return json({ days: Array.from({ length: days }, (_, offset) => ({ date: dayOffset(from, offset), slots: [{ time: '10:00', endTime: '10:45' }, { time: '11:00', endTime: '11:45' }] })) });
 }
 function appointment(label) {
   return { appointment: { id: `appointment-${label}`, serviceId: service.id, serviceName: `Afspraak ${label}`, date: '2027-01-15', startTime: '10:00', endTime: '10:45', durationMinutes: 45, priceCents: 4000, status: 'scheduled' }, service, canChange: true };
@@ -78,7 +86,7 @@ async function mount(t, options = {}) {
   document.oninput = null;
   const fixture = {
     window, document, config: structuredClone(options.config || baseConfig), configResponses: [...(options.configResponses || [])], requests: [],
-    onAppointment: options.onAppointment, onMutation: options.onMutation, onBooking: options.onBooking, onWaitlist: options.onWaitlist,
+    onAppointment: options.onAppointment, onMutation: options.onMutation, onBooking: options.onBooking, onWaitlist: options.onWaitlist, onAvailability: options.onAvailability,
     requestsFor(path, method = 'GET') { return this.requests.filter(request => request.url.pathname === path && request.method === method); },
     text() { return document.querySelector('main')?.textContent || ''; },
   };
@@ -88,6 +96,7 @@ async function mount(t, options = {}) {
     try {
       if (request.url.pathname === '/api/public/config') return Promise.resolve(fixture.configResponses.length ? fixture.configResponses.shift() : json(fixture.config));
       if (request.url.pathname === '/api/public/availability') {
+        if (fixture.onAvailability) return Promise.resolve(fixture.onAvailability(request));
         return Promise.resolve(json({ days: [{ date: nextDay(request.url.searchParams.get('from')), slots: [{ time: '10:00', endTime: '10:45' }, { time: '11:00', endTime: '11:45' }] }] }));
       }
       if (request.url.pathname === '/api/public/appointment' && request.method === 'GET') return Promise.resolve(fixture.onAppointment?.(request) || json({ error: 'Deze afspraak is niet gevonden.' }, 404));
@@ -146,10 +155,13 @@ async function mount(t, options = {}) {
   return fixture;
 }
 
-async function reachClientForm(fixture) {
+async function reachMomentPicker(fixture) {
   await fixture.click(fixture.button('Ik kom voor het eerst'));
   await fixture.click(fixture.button('Test intake'));
   await fixture.click(fixture.button('Verder'));
+}
+async function reachClientForm(fixture) {
+  await reachMomentPicker(fixture);
   await fixture.click(fixture.button('10:00'));
   await fixture.click(fixture.button('Verder'));
   await fixture.input('#jb-client-form > label:first-of-type input', 'Voorbeeld Klant');
@@ -175,6 +187,126 @@ test('a focused booking page picks up newly enabled booking without a full reloa
   assert.equal(fixture.requestsFor('/api/public/config').length, 2);
   assert.ok(fixture.button('Ik kom voor het eerst'));
   assert.ok(!fixture.text().includes(baseConfig.bookingNotice));
+});
+
+test('future booking starts at its first permitted date and retains a later selected page on return', async t => {
+  const start = dayOffset(today(), 28);
+  const fixture = await mount(t, { config: { ...baseConfig, bookingStartDate: start }, onAvailability: availableEveryDay });
+  await reachMomentPicker(fixture);
+  const first = fixture.requestsFor('/api/public/availability')[0];
+  assert.equal(first.url.searchParams.get('from'), start);
+  assert.equal(first.url.searchParams.get('days'), '14');
+  assert.equal(fixture.document.querySelector('button[aria-label="Vorige twee weken"]').disabled, true);
+  assert.equal(fixture.document.querySelectorAll('.jb-date-grid > button').length, 14);
+  await fixture.click(fixture.document.querySelector('button[aria-label="Volgende twee weken"]'));
+  const laterPage = dayOffset(start, 14);
+  assert.equal(fixture.requestsFor('/api/public/availability').at(-1).url.searchParams.get('from'), laterPage);
+  await fixture.click(fixture.button('10:00'));
+  await fixture.click(fixture.button('Verder'));
+  await fixture.click(fixture.button('Vorige'));
+  assert.equal(fixture.requestsFor('/api/public/availability').at(-1).url.searchParams.get('from'), laterPage);
+  assert.equal(fixture.document.querySelector('.jb-time-grid .is-selected')?.textContent, '10:00');
+  fixture.config.bookingStartDate = dayOffset(start, 7);
+  await fixture.focus();
+  assert.equal(fixture.document.querySelector('.jb-time-grid .is-selected')?.textContent, '10:00', 'a selected date still within the changed range remains selected');
+  assert.equal(fixture.button('Verder').disabled, false);
+});
+
+test('the last booking page is truncated at today plus the booking horizon, not start plus the horizon', async t => {
+  const currentDate = today(), start = dayOffset(currentDate, 18);
+  const fixture = await mount(t, { config: { ...baseConfig, bookingStartDate: start, advanceDays: 20 }, onAvailability: availableEveryDay });
+  await reachMomentPicker(fixture);
+  const request = fixture.requestsFor('/api/public/availability').at(-1);
+  assert.equal(request.url.searchParams.get('from'), start);
+  assert.equal(request.url.searchParams.get('days'), '3', 'the horizon remains anchored to today');
+  assert.equal(fixture.document.querySelectorAll('.jb-date-grid > button').length, 3);
+  assert.equal(fixture.document.querySelector('button[aria-label="Vorige twee weken"]').disabled, true);
+  assert.equal(fixture.document.querySelector('button[aria-label="Volgende twee weken"]').disabled, true);
+});
+
+test('changing the selected day after a start-date refresh keeps the customer on the visible later page', async t => {
+  const currentDate = today();
+  const fixture = await mount(t, { config: { ...baseConfig, bookingStartDate: dayOffset(currentDate, 28) }, onAvailability: availableEveryDay });
+  await reachMomentPicker(fixture);
+  for (let page = 0; page < 3; page++) await fixture.click(fixture.document.querySelector('button[aria-label="Volgende twee weken"]'));
+  assert.equal(fixture.requestsFor('/api/public/availability').at(-1).url.searchParams.get('from'), dayOffset(currentDate, 70));
+  await fixture.click(fixture.button('10:00'));
+  fixture.config.bookingStartDate = dayOffset(currentDate, 35);
+  await fixture.focus();
+  const visibleFrom = dayOffset(currentDate, 63);
+  assert.equal(fixture.requestsFor('/api/public/availability').at(-1).url.searchParams.get('from'), visibleFrom);
+  assert.equal(fixture.document.querySelector('.jb-time-grid .is-selected')?.textContent, '10:00');
+  const requestsBeforeDateChange = fixture.requestsFor('/api/public/availability').length;
+  const anotherDay = fixture.document.querySelectorAll('.jb-date-grid > button')[8];
+  const selectedLabel = anotherDay.getAttribute('aria-label');
+  await fixture.click(anotherDay);
+  assert.equal(fixture.requestsFor('/api/public/availability').length, requestsBeforeDateChange, 'clearing the old slot must not refetch the first page');
+  assert.equal(fixture.requestsFor('/api/public/availability').at(-1).url.searchParams.get('from'), visibleFrom);
+  assert.equal(fixture.document.querySelector('.jb-date-grid > button[aria-pressed="true"]')?.getAttribute('aria-label'), selectedLabel);
+  assert.equal(fixture.document.querySelector('.jb-time-grid .is-selected'), null);
+  await fixture.click(fixture.button('11:00'));
+  assert.equal(fixture.button('Verder').disabled, false);
+  assert.equal(fixture.document.querySelector('.jb-time-grid .is-selected')?.textContent, '11:00');
+});
+
+test('a start beyond the booking horizon gives no invalid availability request or endless navigation', async t => {
+  const fixture = await mount(t, { config: { ...baseConfig, bookingStartDate: dayOffset(today(), 21), advanceDays: 20 } });
+  await reachMomentPicker(fixture);
+  assert.equal(fixture.requestsFor('/api/public/availability').length, 0);
+  assert.equal(fixture.document.querySelectorAll('.jb-date-grid > button').length, 0);
+  assert.equal(fixture.document.querySelector('button[aria-label="Vorige twee weken"]').disabled, true);
+  assert.equal(fixture.document.querySelector('button[aria-label="Volgende twee weken"]').disabled, true);
+  assert.equal(fixture.button('Verder').disabled, true);
+  assert.ok(fixture.text().includes('De startdatum valt nog buiten de periode van 20 dagen vooruit.'));
+});
+
+test('a refreshed start date invalidates only an earlier draft time and retains entered contact details', async t => {
+  const fixture = await mount(t);
+  await reachConfirmation(fixture);
+  fixture.config.bookingStartDate = dayOffset(today(), 28);
+  await fixture.focus();
+  assert.ok(fixture.text().includes('De boekingsperiode is gewijzigd.'));
+  assert.ok(fixture.text().includes('Stap 2 van 4'));
+  assert.equal(fixture.button('Verder').disabled, true);
+  assert.equal(fixture.requestsFor('/api/public/availability').at(-1).url.searchParams.get('from'), fixture.config.bookingStartDate);
+  assert.equal(fixture.requestsFor('/api/public/bookings', 'POST').length, 0);
+  await fixture.click(fixture.button('11:00'));
+  await fixture.click(fixture.button('Verder'));
+  assert.equal(fixture.document.querySelector('#jb-client-form > label:first-of-type input').value, 'Voorbeeld Klant');
+  assert.equal(fixture.document.querySelector('#jb-client-form input[type="email"]').value, 'klant@example.test');
+});
+
+test('BEFORE_BOOKING_START refreshes the new start date and returns confirmation to time selection', async t => {
+  const message = 'Online afspraken zijn mogelijk vanaf een latere startdatum.';
+  const fixture = await mount(t, { onBooking: () => json({ error: message, code: 'BEFORE_BOOKING_START' }, 409) });
+  await reachConfirmation(fixture);
+  fixture.config.bookingStartDate = dayOffset(today(), 28);
+  await fixture.submit('#jb-confirm-form');
+  assert.ok(fixture.text().includes(message));
+  assert.ok(fixture.text().includes('Stap 2 van 4'));
+  assert.equal(fixture.button('Verder').disabled, true);
+  assert.equal(fixture.requestsFor('/api/public/config').length, 2);
+  assert.equal(fixture.requestsFor('/api/public/availability').at(-1).url.searchParams.get('from'), fixture.config.bookingStartDate);
+  assert.equal(fixture.requestsFor('/api/public/bookings', 'POST').length, 1);
+});
+
+test('moving an existing appointment uses the online start date and preserves the old appointment after a changed boundary', async t => {
+  const start = dayOffset(today(), 28);
+  const existing = appointment('BESTAAND');
+  existing.appointment.date = dayOffset(today(), 14);
+  const fixture = await mount(t, { path: '/mijn-afspraak/#token=alpha', config: { ...baseConfig, bookingStartDate: start }, onAppointment: () => json(existing), onAvailability: availableEveryDay });
+  assert.ok(fixture.text().includes('Afspraak BESTAAND'));
+  await fixture.click(fixture.button('Afspraak verplaatsen'));
+  assert.equal(fixture.requestsFor('/api/public/availability').at(-1).url.searchParams.get('from'), start);
+  assert.equal(fixture.document.querySelector('button[aria-label="Vorige twee weken"]').disabled, true);
+  await fixture.click(fixture.button('10:00'));
+  assert.equal(fixture.button('Verplaats mijn afspraak').disabled, false);
+  fixture.config.bookingStartDate = dayOffset(start, 7);
+  await fixture.focus();
+  assert.equal(fixture.button('Verplaats mijn afspraak').disabled, true);
+  assert.ok(fixture.text().includes('Uw bestaande afspraak blijft staan.'));
+  assert.ok(fixture.text().includes('Afspraak BESTAAND'));
+  assert.equal(fixture.requestsFor('/api/public/appointment', 'PATCH').length, 0);
 });
 
 async function fillAppointmentRequest(fixture) {

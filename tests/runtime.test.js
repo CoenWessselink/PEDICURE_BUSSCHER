@@ -103,17 +103,27 @@ test('compiled Cloudflare Worker: authentication, booking races, administration 
   await t.test('publication gates, verified settings and actual availability', async () => {
     const config = await call('/api/public/config', 'GET', undefined, { public: true });
     assert.equal(config.data.bookingEnabled, false); services = config.data.services;
+    assert.equal(config.data.bookingStartDate, '');
     assert.equal(services.find(s => s.needsReview).onlineBookable, false);
     date = addDays(amsterdamParts().date, 8);
     assert.equal((await call(`/api/public/availability?serviceId=${services[0].id}&from=${date}`, 'GET', undefined, { public: true })).status, 409);
     const settings = (await call('/api/admin/settings')).data;
     assert.equal((await call('/api/admin/settings', 'PUT', { ...settings, bookingEnabled: true })).status, 409);
     const saved = await call('/api/admin/settings', 'PUT', {
-      ...settings, bookingEnabled: true, scheduleConfirmed: true, existingAgendaConfirmed: true,
+      ...settings, bookingEnabled: true, scheduleConfirmed: true, existingAgendaConfirmed: true, bookingStartDate: date,
       practice: { name: 'Testpraktijk — uitsluitend lokale test', address: 'Teststraat 1', postalCode: '1234 AB', city: 'Testplaats', email: 'owner@example.test', phone: '0612345678', kvk: '12345678', vatId: '', iban: '' },
       weeklyHours: Array.from({ length: 7 }, (_, weekday) => ({ weekday, enabled: true, blocks: [{ start: '09:00', end: '17:00' }] }))
     });
     assert.equal(saved.status, 200, JSON.stringify(saved.data));
+    assert.equal((await call('/api/public/config', 'GET', undefined, { public: true })).data.bookingStartDate, date);
+    const invalidStart = await call('/api/admin/settings', 'PUT', { ...saved.data, bookingStartDate: '2027-02-30' });
+    assert.equal(invalidStart.status, 400);
+    const beforeStart = addDays(date, -1);
+    const earlier = await call(`/api/public/availability?serviceId=${services[0].id}&from=${beforeStart}&days=1`, 'GET', undefined, { public: true });
+    assert.equal(earlier.status, 200); assert.deepEqual(earlier.data.days[0].slots, []);
+    const rejected = await call('/api/public/bookings', 'POST', { serviceId: services[0].id, date: beforeStart, startTime: '10:00', client: { name: 'Before start test', email: 'too-early@example.test', phone: '0612345678' }, idempotencyKey: randomUUID() }, { public: true });
+    assert.equal(rejected.status, 409); assert.equal(rejected.data.code, 'BEFORE_BOOKING_START');
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM appointments').first()).n, 0);
     const availability = await call(`/api/public/availability?serviceId=${services[0].id}&from=${date}&days=1`, 'GET', undefined, { public: true });
     assert.equal(availability.status, 200); assert.ok(availability.data.days[0].slots.some(s => s.time === '10:00'));
   });
@@ -144,6 +154,9 @@ test('compiled Cloudflare Worker: authentication, booking races, administration 
     const record = await db.prepare('SELECT client_id FROM appointments WHERE id=?').bind(booked.appointment.id).first(); clientId = record.client_id;
     const publicDetail = await call(`/api/public/appointment?token=${booked.manageToken}`, 'GET', undefined, { public: true });
     assert.equal(publicDetail.data.appointment.clientId, undefined); assert.equal(publicDetail.data.appointment.notes, undefined); assert.equal(publicDetail.data.appointment.clientEmail, undefined);
+    const tooEarlyMove = await call('/api/public/appointment', 'PATCH', { token: booked.manageToken, action: 'move', date: addDays(date, -1), startTime: '14:00' }, { public: true });
+    assert.equal(tooEarlyMove.status, 409); assert.equal(tooEarlyMove.data.code, 'BEFORE_BOOKING_START');
+    assert.equal((await db.prepare('SELECT date FROM appointments WHERE id=?').bind(booked.appointment.id).first()).date, date, 'a rejected reschedule preserves the original booking');
     assert.equal((await call('/api/admin/clients', 'GET', undefined, { public: true })).status, 401);
   });
 
