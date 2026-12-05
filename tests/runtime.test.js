@@ -66,6 +66,40 @@ test('compiled Cloudflare Worker: authentication, booking races, administration 
     assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM clients').first()).n, 0);
   });
 
+  await t.test('online requests persist with booking disabled; retries preserve changed preferences and contact details', async () => {
+    const config = await call('/api/public/config', 'GET', undefined, { public: true });
+    assert.equal(config.data.bookingEnabled, false);
+    const request = { name: 'Aanvraag testklant', email: 'request@example.test', phone: '0612345678', serviceId: config.data.services[0].id, preferredDays: [4, 2, 4], consent: true, website: '' };
+    const submit = body => call('/api/public/waitlist', 'POST', body, { public: true });
+    const result = await Promise.all([submit(request), submit(request)]);
+    for (const response of result) { assert.equal(response.status, 201, JSON.stringify(response.data)); assert.equal(response.data.ok, true); }
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM waitlist').first()).n, 1, 'simultaneous identical requests must not create duplicates');
+    const original = await db.prepare('SELECT * FROM waitlist').first();
+    assert.equal(original.name, request.name); assert.equal(original.email, request.email); assert.equal(original.phone, request.phone);
+    assert.deepEqual(JSON.parse(original.preferred_days_json), [2, 4]); assert.equal(original.status, 'waiting'); assert.ok(original.consent_at);
+    const retry = await submit({ ...request, preferredDays: [2, 4] });
+    assert.equal(retry.status, 201); assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM waitlist').first()).n, 1, 'normalized day order must be idempotent');
+    const changedDays = await submit({ ...request, preferredDays: [3] });
+    const changedPhone = await submit({ ...request, phone: '0687654321', preferredDays: [2, 4] });
+    assert.equal(changedDays.status, 201); assert.equal(changedPhone.status, 201);
+    const persisted = (await db.prepare('SELECT * FROM waitlist').all()).results;
+    assert.equal(persisted.length, 3);
+    assert.ok(persisted.some(row => row.phone === request.phone && row.preferred_days_json === '[3]'));
+    assert.ok(persisted.some(row => row.phone === '0687654321' && row.preferred_days_json === '[2,4]'));
+    assert.deepEqual(persisted.find(row => row.id === original.id), original, 'a public request cannot overwrite an existing request');
+    const admin = await call('/api/admin/waitlist');
+    assert.equal(admin.status, 200); assert.equal(admin.data.items.length, 3);
+    assert.equal((await call('/api/admin/waitlist', 'GET', undefined, { public: true })).status, 401);
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM appointments').first()).n, 0, 'a request must not claim or reserve a confirmed appointment');
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM outbox').first()).n, 0, 'request receipt must not imply a confirmation email');
+    for (const invalid of [{ ...request, preferredDays: [] }, { ...request, preferredDays: undefined }, { ...request, website: 'bot.example' }, { ...request, consent: false }]) {
+      const rejected = await submit(invalid);
+      assert.equal(rejected.status, 400, JSON.stringify(rejected.data)); assert.equal(rejected.data.code, 'VALIDATION');
+    }
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM waitlist').first()).n, 3, 'rejected requests must not be stored');
+    assert.equal((await call('/api/public/config', 'GET', undefined, { public: true })).data.bookingEnabled, false, 'request handling must not open the unconfirmed schedule');
+  });
+
   await t.test('publication gates, verified settings and actual availability', async () => {
     const config = await call('/api/public/config', 'GET', undefined, { public: true });
     assert.equal(config.data.bookingEnabled, false); services = config.data.services;

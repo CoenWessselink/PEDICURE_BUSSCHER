@@ -803,15 +803,21 @@ export async function handleDomain(request, env, user) {
     if (path === '/api/public/appointment' && method === 'PATCH') return await publicAppointmentChange(env, await body(request));
     if (path === '/api/public/waitlist' && method === 'POST') {
       const input = await body(request);
-      if (input.consent !== true) fail('Geef toestemming om over een vrijgekomen plek te worden benaderd.');
+      if (input.consent !== true) fail('Geef toestemming om over uw afspraakverzoek te worden benaderd.');
       if (input.website) fail('De aanvraag kon niet worden verwerkt.');
       const name = string(input.name, 'Naam', 150, true), email = emailValue(input.email, true), phone = string(input.phone, 'Telefoonnummer', 40, true);
       const service = await serviceOf(env, input.serviceId);
       if (!service.active) fail('Deze behandeling is niet beschikbaar.');
-      if (!Array.isArray(input.preferredDays) || input.preferredDays.length > 7) fail('Kies geldige voorkeursdagen.');
+      if (!Array.isArray(input.preferredDays) || !input.preferredDays.length || input.preferredDays.length > 7) fail('Kies minimaal één geldige voorkeursdag.');
       const days = [...new Set(input.preferredDays.map(d => integer(d, 'Weekdag', 0, 6)))].sort();
-      const existing = await one(env, "SELECT id FROM waitlist WHERE lower(email)=? AND lower(name)=? AND service_id=? AND status='waiting'", email, name.toLowerCase(), service.id);
-      if (!existing) { const now = timestamp(); await stmt(env, 'INSERT INTO waitlist(id,name,email,phone,service_id,preferred_days_json,consent_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)', uid(), name, email, phone, service.id, JSON.stringify(days), now, now, now).run(); }
+      const daysJSON = JSON.stringify(days), now = timestamp();
+      // Deduplicate retries atomically, but never overwrite an unverified person's
+      // earlier request. Changed contact details or preferences are a new request.
+      await stmt(env, `INSERT INTO waitlist(id,name,email,phone,service_id,preferred_days_json,consent_at,created_at,updated_at)
+        SELECT ?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (
+          SELECT 1 FROM waitlist WHERE lower(email)=? AND lower(name)=? AND service_id=?
+          AND phone=? AND preferred_days_json=? AND status='waiting'
+        )`, uid(), name, email, phone, service.id, daysJSON, now, now, now, email, name.toLowerCase(), service.id, phone, daysJSON).run();
       return response({ ok: true, message: 'Uw verzoek is ontvangen. De praktijk neemt contact op wanneer een passende plek beschikbaar komt.' }, 201);
     }
     if (path === '/api/admin/settings' && method === 'GET') return response(await settingsOf(env));

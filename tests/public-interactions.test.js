@@ -78,7 +78,7 @@ async function mount(t, options = {}) {
   document.oninput = null;
   const fixture = {
     window, document, config: structuredClone(options.config || baseConfig), configResponses: [...(options.configResponses || [])], requests: [],
-    onAppointment: options.onAppointment, onMutation: options.onMutation, onBooking: options.onBooking,
+    onAppointment: options.onAppointment, onMutation: options.onMutation, onBooking: options.onBooking, onWaitlist: options.onWaitlist,
     requestsFor(path, method = 'GET') { return this.requests.filter(request => request.url.pathname === path && request.method === method); },
     text() { return document.querySelector('main')?.textContent || ''; },
   };
@@ -93,6 +93,7 @@ async function mount(t, options = {}) {
       if (request.url.pathname === '/api/public/appointment' && request.method === 'GET') return Promise.resolve(fixture.onAppointment?.(request) || json({ error: 'Deze afspraak is niet gevonden.' }, 404));
       if (request.url.pathname === '/api/public/appointment' && request.method === 'PATCH' && fixture.onMutation) return Promise.resolve(fixture.onMutation(request));
       if (request.url.pathname === '/api/public/bookings' && request.method === 'POST' && fixture.onBooking) return Promise.resolve(fixture.onBooking(request));
+      if (request.url.pathname === '/api/public/waitlist' && request.method === 'POST' && fixture.onWaitlist) return Promise.resolve(fixture.onWaitlist(request));
       throw new Error(`Unexpected request in isolated UI test: ${request.method} ${request.url.pathname}`);
     } catch (error) { return Promise.reject(error); }
   };
@@ -174,6 +175,57 @@ test('a focused booking page picks up newly enabled booking without a full reloa
   assert.equal(fixture.requestsFor('/api/public/config').length, 2);
   assert.ok(fixture.button('Ik kom voor het eerst'));
   assert.ok(!fixture.text().includes(baseConfig.bookingNotice));
+});
+
+async function fillAppointmentRequest(fixture) {
+  await fixture.input('.jb-appointment-request .jb-form-grid > label:first-of-type input', 'Aanvraag Testklant');
+  await fixture.input('.jb-appointment-request input[type="email"]', 'request@example.test');
+  await fixture.input('.jb-appointment-request input[type="tel"]', '0612345678');
+  for (const selector of ['input[aria-label="Dinsdag"]', '.jb-checkbox input']) {
+    const checkbox = fixture.document.querySelector(`.jb-appointment-request ${selector}`);
+    await fixture.act(() => { checkbox.checked = true; });
+    await fixture.click(checkbox);
+  }
+}
+
+test('disabled direct booking presents an online request and acknowledges only a stored request', async t => {
+  const pending = deferred();
+  const fixture = await mount(t, {
+    path: '/afspraak/?behandeling=test-intake',
+    config: { ...baseConfig, bookingEnabled: false, bookingNotice: 'Online afspraken maken wordt voorbereid. Bel gerust voor een afspraak.' },
+    onWaitlist: () => pending.promise,
+  });
+  assert.ok(fixture.document.querySelector('.jb-appointment-request form'), 'request form is visible without an extra disclosure click');
+  assert.ok(!fixture.text().includes('wordt voorbereid'));
+  assert.equal(fixture.requestsFor('/api/public/availability').length, 0, 'unconfirmed slots are never offered');
+  await fillAppointmentRequest(fixture);
+  await fixture.submit('.jb-appointment-request form');
+  assert.equal(fixture.requestsFor('/api/public/waitlist', 'POST').length, 1);
+  const payload = fixture.requestsFor('/api/public/waitlist', 'POST')[0].body;
+  assert.equal(payload.serviceId, service.id); assert.equal(payload.name, 'Aanvraag Testklant');
+  assert.equal(payload.email, 'request@example.test'); assert.equal(payload.phone, '0612345678');
+  assert.deepEqual(payload.preferredDays, [2]); assert.equal(payload.consent, true); assert.equal(payload.website, '');
+  await fixture.submit('.jb-appointment-request form');
+  assert.equal(fixture.requestsFor('/api/public/waitlist', 'POST').length, 1, 'repeated submission while pending is ignored');
+  await fixture.act(() => pending.resolve(json({ ok: true }, 201)));
+  assert.ok(fixture.text().includes('Uw aanvraag is ontvangen.'));
+  assert.ok(fixture.text().includes('Dinsdag'));
+  assert.ok(fixture.text().includes('datum en tijd volgen na overleg'));
+  assert.equal(fixture.requestsFor('/api/public/bookings', 'POST').length, 0);
+  assert.equal(fixture.document.querySelector('.jb-appointment-request form'), null);
+});
+
+test('request errors retain entered details and incomplete receipts never claim success', async t => {
+  const fixture = await mount(t, { path: '/afspraak/?behandeling=test-intake', config: { ...baseConfig, bookingEnabled: false }, onWaitlist: () => json({ error: 'Tijdelijk niet bereikbaar.' }, 503) });
+  await fillAppointmentRequest(fixture);
+  await fixture.submit('.jb-appointment-request form');
+  assert.ok(fixture.text().includes('Tijdelijk niet bereikbaar.'));
+  assert.equal(fixture.document.querySelector('.jb-appointment-request .jb-form-grid > label:first-of-type input').value, 'Aanvraag Testklant');
+  assert.ok(!fixture.text().includes('Uw aanvraag is ontvangen.'));
+  fixture.onWaitlist = () => json({});
+  await fixture.submit('.jb-appointment-request form');
+  assert.ok(fixture.text().includes('De ontvangst kon niet worden bevestigd.'));
+  assert.ok(!fixture.text().includes('Uw aanvraag is ontvangen.'));
 });
 
 test('entering booking from an already open public page rechecks its actual status', async t => {

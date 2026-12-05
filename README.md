@@ -34,6 +34,8 @@ Online boeken begint uitgeschakeld. De eigenaar moet de werkelijke werktijden en
 
 Het eerste rooster is een concept. De server controleert de voorwaarden voor inschakelen; alleen een schakelaar in de browser aanpassen opent de agenda niet. Een onbekende fiscale situatie blokkeert definitieve facturen. Praktijkgegevens en, waar van toepassing, het btw-identificatienummer moeten ook eerst worden ingevuld.
 
+Zolang directe tijdslotboeking uitstaat, kunnen klanten op `/afspraak/` meteen een **afspraak aanvragen** met behandeling, contactgegevens en voorkeursdagen. Die aanvraag verschijnt in **Vandaag → Afspraakaanvragen & wachtlijst**. De praktijk stemt datum en tijd af en gebruikt vervolgens **Afspraak plannen**. Een aanvraag reserveert geen tijdslot en verstuurt geen automatische e-mail; het ontvangstscherm maakt dat onderscheid duidelijk. Identieke herhalingen worden niet dubbel opgeslagen; gewijzigde contactgegevens of voorkeuren blijven als afzonderlijke aanvraag bewaard.
+
 ## Techniek en bronstructuur
 
 - React voor website en beheer; Vite en esbuild maken de productie-uitvoer.

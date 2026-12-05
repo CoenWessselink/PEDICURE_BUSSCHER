@@ -23,3 +23,62 @@ html{scroll-behavior:smooth}body{margin:0}
 .jb-local-location>.jb-button{max-width:100%}
 @media(max-width:800px){.jb-local-home-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:34px}}
 @media(max-width:600px){.jb-local-home-grid{grid-template-columns:1fr;gap:28px}.jb-local-links{gap:14px 22px;margin-top:20px}.jb-local-editorial>section+section{margin-top:32px}.jb-local-location address{font-size:13px}}
+
+/* A request remains available while the practice confirms its live calendar. */
+.jb-request-page .jb-booking-intro{max-width:740px;margin:0 auto 28px}
+.jb-request-page .jb-booking-intro h1{font-size:clamp(36px,4.2vw,52px)}
+.jb-request-page .jb-booking-intro>p:last-child{max-width:630px;margin:16px auto 0;font-size:14px;line-height:1.8}
+.jb-request-wrap{max-width:780px;margin:0 auto}
+.jb-request-notice{margin:0 0 18px}
+.jb-appointment-request{margin:0;padding:32px 36px;background:#fff;border-radius:11px;box-shadow:0 8px 26px #482b3505}
+.jb-appointment-request .jb-waitlist-title{margin-bottom:13px}
+.jb-appointment-request .jb-waitlist-title h2{font-size:30px;line-height:1.2;outline:none}
+.jb-appointment-request form>p{font-size:13px;line-height:1.8;margin-bottom:22px}
+.jb-appointment-request label:not(.jb-checkbox){font-size:13px}
+.jb-appointment-request label{margin-bottom:20px}
+.jb-request-treatment{display:flex;align-items:flex-start;gap:13px;padding:17px 18px;margin:-4px 0 24px;border:1px solid #e8dadd;border-radius:7px;background:#faf5f5;min-width:0}
+.jb-request-treatment>svg{color:var(--jb-burgundy);flex-shrink:0;margin-top:3px}
+.jb-request-treatment>div{flex:1;min-width:0}
+.jb-request-treatment>div>strong{font-size:14px;font-weight:600;display:block;overflow-wrap:anywhere}
+.jb-request-treatment p{font-size:12px;line-height:1.75;margin:4px 0 8px}
+.jb-request-treatment>div>span{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--jb-muted)}
+.jb-request-treatment>div>span>svg{flex-shrink:0}
+.jb-request-price{font-size:20px;font-weight:550;white-space:nowrap;letter-spacing:-.03em;color:var(--jb-burgundy)}
+.jb-appointment-request .jb-day-choices{gap:8px}
+.jb-appointment-request .jb-day-choices legend{font-size:13px;margin-bottom:11px}
+.jb-public .jb-appointment-request .jb-day-choices label{font-size:12px;min-height:44px;min-width:54px;padding:9px 10px;margin-bottom:0}
+.jb-appointment-request form>.jb-request-day-note{font-size:12px;margin:10px 0 0;line-height:1.8}
+.jb-appointment-request .jb-checkbox{font-size:12px;margin:23px 0}
+.jb-appointment-request .jb-button{font-size:13px;min-height:51px;gap:12px;padding:13px 22px}
+.jb-appointment-request form>.jb-fineprint{font-size:11px!important;max-width:560px;margin:13px 0 0!important}
+.jb-appointment-request .jb-waitlist-success{padding:5px 0 0}
+.jb-appointment-request .jb-waitlist-success p{font-size:14px}
+.jb-request-summary{margin:24px 0 0;padding:22px 0 0;border-top:1px solid var(--jb-line)}
+.jb-request-summary>div{display:grid;grid-template-columns:145px minmax(0,1fr);gap:14px;margin-bottom:13px;font-size:13px}
+.jb-request-summary>div:last-child{margin-bottom:0}
+.jb-request-summary dt{color:var(--jb-muted)}
+.jb-request-summary dd{margin:0;font-weight:550;overflow-wrap:anywhere}
+.jb-request-contact{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:11px 22px;margin:23px auto 0;padding:0 12px;font-size:12px;line-height:1.8;color:var(--jb-muted)}
+.jb-request-contact>a{display:inline-flex;align-items:center;gap:7px;color:var(--jb-burgundy);font-weight:550;min-height:36px}
+.jb-request-contact>a:hover{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:600px){
+  .jb-request-page .jb-booking-intro{margin-bottom:23px;text-align:left}
+  .jb-request-page .jb-booking-intro h1{font-size:36px;line-height:1.13;max-width:360px}
+  .jb-request-page .jb-booking-intro>p:last-child{font-size:13px;line-height:1.8;margin-top:13px}
+  .jb-appointment-request{padding:24px 21px;border-radius:9px}
+  .jb-appointment-request .jb-waitlist-title h2{font-size:27px}
+  .jb-appointment-request form>p{font-size:13px;margin-bottom:21px}
+  .jb-request-treatment{gap:10px;padding:14px 13px;flex-wrap:wrap}
+  .jb-request-treatment>svg{width:19px;height:19px}
+  .jb-request-treatment>div{flex-basis:calc(100% - 32px)}
+  .jb-request-price{font-size:21px;margin-left:29px}
+  .jb-appointment-request .jb-day-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+  .jb-appointment-request .jb-day-choices legend{margin-bottom:11px}
+  .jb-public .jb-appointment-request .jb-day-choices label{min-width:0;min-height:44px;padding:9px 7px;font-size:12px}
+  .jb-appointment-request .jb-button{width:100%;font-size:13px;padding:13px 18px;min-height:51px}
+  .jb-appointment-request .jb-waitlist-success p{font-size:13px}
+  .jb-request-summary>div{grid-template-columns:1fr;gap:3px;margin-bottom:17px}
+  .jb-request-contact{justify-content:flex-start;padding:0 3px;gap:5px 19px;font-size:12px;margin-top:19px}
+  .jb-request-contact>span{flex-basis:100%}
+  .jb-request-contact>a{min-height:44px}
+}
