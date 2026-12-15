@@ -137,7 +137,7 @@ export function structuredData(path) {
     { '@type': 'WebSite', '@id': `${SITE_ORIGIN}/#website`, url: `${SITE_ORIGIN}/`, name: PUBLIC_PRACTICE.name, inLanguage: 'nl-NL', publisher: { '@id': businessId } },
     { '@type': 'WebPage', '@id': `${page.canonical}#webpage`, url: page.canonical, name: page.title, description: page.description, inLanguage: 'nl-NL', isPartOf: { '@id': `${SITE_ORIGIN}/#website` }, about: { '@id': businessId } },
   ];
-  if (page.path === '/behandelingen' || page.path === CARE_PAGE_PATH) graph.push({ '@type': 'Service', '@id': `${SITE_ORIGIN}/#reguliere-pedicure`, name: 'Reguliere pedicure en voetverzorging', serviceType: 'Reguliere pedicure', provider: { '@id': businessId }, url: `${SITE_ORIGIN}/behandelingen/` });
+  if (['/', '/behandelingen', CARE_PAGE_PATH, LOCAL_PAGE_PATH, ALMELO_PAGE_PATH, HENGELO_PAGE_PATH].includes(page.path)) graph.push({ '@type': 'Service', '@id': `${SITE_ORIGIN}/#reguliere-pedicure`, name: 'Reguliere pedicure en voetverzorging', serviceType: 'Reguliere pedicure', provider: { '@id': businessId }, availableChannel: { '@type': 'ServiceChannel', serviceLocation: { '@id': businessId } }, url: `${SITE_ORIGIN}/behandelingen/` });
   if (page.path !== '/') graph.push({ '@type': 'BreadcrumbList', '@id': `${page.canonical}#breadcrumb`, itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` }, { '@type': 'ListItem', position: 2, name: page.heading, item: page.canonical }] });
   return { '@context': 'https://schema.org', '@graph': graph };
 }
