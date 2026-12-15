@@ -2,8 +2,8 @@
 
 De website richt zich op pedicure in Borne. De praktijk heeft één publiek adres:
 Veldovenweg 17, 7621 GR Borne. De pagina `/pedicure-borne-omgeving/` helpt ook
-bezoekers uit Hertme, Zenderen, Hengelo en Delden hun bezoek aan Borne voor te
-bereiden. Dit zijn geen afzonderlijke vestigingen of bevestigde aan-huisdiensten.
+bezoekers uit Almelo, Hengelo, Hertme, Zenderen en Delden hun bezoek aan Borne voor te
+bereiden. De regionale pagina richt zich tevens op Twente. De gidsen `/pedicure-nabij-almelo/` en `/pedicure-nabij-hengelo/` beschrijven verschillende reis- en afspraakvragen, met actuele routeplannerkoppelingen naar dezelfde praktijk in Borne. Dit zijn geen afzonderlijke vestigingen of bevestigde aan-huisdiensten.
 
 De positionering is uitsluitend reguliere pedicure en persoonlijke voetverzorging. De gids `/voetverzorging-borne/` helpt bezoekers die een verzorgingsmoment zoeken en verwijst naar de echte behandelingen, actuele tarieven en afspraakroute. Geen medische specialismen, behandelclaims of fictieve vestigingen.
 

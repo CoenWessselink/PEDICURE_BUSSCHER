@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import {
   SITE_ORIGIN, PUBLIC_PRACTICE, PAGE_META, PRIVATE_PATHS,
-  LOCAL_PAGE_PATH, LOCAL_COPY, LOCAL_FAQ, CARE_PAGE_PATH, CARE_SECTIONS, CARE_FAQ, CARE_TEASER, SOCIAL_IMAGE, SOCIAL_IMAGE_ALT,
+  LOCAL_PAGE_PATH, LOCAL_COPY, LOCAL_FAQ, CARE_PAGE_PATH, CARE_SECTIONS, CARE_FAQ, CARE_TEASER, REGIONAL_GUIDES, REGION_HEADING, regionalRoute, SOCIAL_IMAGE, SOCIAL_IMAGE_ALT,
   normalizePath, canonicalPath, canonicalUrl, legacyPublicPath,
   pageSeo, structuredData, structuredDataJson,
 } from '../src/seo.js';
@@ -256,4 +256,25 @@ test('reguliere voetverzorging has distinct visible content, contextual internal
   assert.equal(graph.find(item=>item['@type']==='Service').serviceType, 'Reguliere pedicure');
   assert.equal(graph.filter(item=>item['@type']==='HealthAndBeautyBusiness').length, 1);
   assert.doesNotMatch(body, /medisch(?:e)? pedicure|diabetische voet|geneest|zorgverzekering/i);
+});
+
+test('regional destination guides expose useful travel and booking links without claiming extra practices', async () => {
+  const hub = await readPage(LOCAL_PAGE_PATH);
+  assert.ok(textContent(hub).includes(REGION_HEADING));
+  for (const [path, guide] of Object.entries(REGIONAL_GUIDES)) {
+    assert.ok(hrefs(hub).includes(canonicalPath(path)));
+    const html = await readPage(path);
+    const body = textContent(elements(html, 'main')[0].content);
+    for (const {title, paragraphs, links} of guide.sections) {
+      assert.ok(body.includes(title), title);
+      for (const paragraph of paragraphs) assert.ok(body.includes(paragraph), paragraph);
+      for (const [url] of links || []) assert.ok(hrefs(html).includes(canonicalPath(url)), url);
+    }
+    for (const mode of ['driving', 'transit']) assert.ok(hrefs(html).includes(regionalRoute(guide.city, mode)));
+    assert.ok(hrefs(html).includes(canonicalPath(LOCAL_PAGE_PATH)));
+    const businesses = JSON.parse(jsonScripts(html)[0].content)['@graph'].filter(item=>item['@type']==='HealthAndBeautyBusiness');
+    assert.equal(businesses.length,1);
+    assert.equal(businesses[0].address.addressLocality,'Borne');
+    assert.doesNotMatch(body,/medisch(?:e)? pedicure|geneest|zorgverzekering/i);
+  }
 });

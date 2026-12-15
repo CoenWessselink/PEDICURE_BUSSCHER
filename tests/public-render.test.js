@@ -7,10 +7,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
-import { SITE_ORIGIN, PAGE_META, LOCAL_COPY, LOCAL_FAQ, canonicalPath, normalizePath } from '../src/seo.js';
+import { SITE_ORIGIN, PAGE_META, LOCAL_COPY, LOCAL_FAQ, REGIONAL_GUIDES, REGION_HEADING, regionalRoute, CARE_PAGE_PATH, canonicalPath, normalizePath } from '../src/seo.js';
 
 const require = createRequire(import.meta.url);
-const contentPaths = ['/', '/behandelingen', '/eerste-afspraak', '/tarieven', '/over-joanne', '/contact', '/pedicure-borne-omgeving', '/privacy', '/voorwaarden'];
+const contentPaths = ['/', '/behandelingen', '/eerste-afspraak', '/tarieven', '/over-joanne', '/contact', '/pedicure-borne-omgeving', '/privacy', '/voorwaarden', CARE_PAGE_PATH, ...Object.keys(REGIONAL_GUIDES)];
 let temporaryDirectory, bundleFile, renderPublic;
 
 before(async () => {
@@ -119,4 +119,21 @@ test('the real initial React route migrates an old root anchor without losing it
   const { html, location } = renderAt('/?bron=oude%2Bsite#contact');
   assert.equal(location, `${SITE_ORIGIN}/contact/?bron=oude%2Bsite`);
   assert.deepEqual(headings(html), [PAGE_META['/contact'][2]]);
+});
+
+test('real regional guides retain city-specific copy, route links and the only Borne practice address', () => {
+  const hub = renderAt('/pedicure-borne-omgeving/').html;
+  assert.ok(textContent(hub).includes(REGION_HEADING));
+  for (const [path, guide] of Object.entries(REGIONAL_GUIDES)) {
+    assert.ok(hrefs(hub).includes(canonicalPath(path)));
+    const html = renderAt(canonicalPath(path)).html;
+    const visible = textContent(html);
+    for (const {title, paragraphs} of guide.sections) {
+      assert.ok(visible.includes(title));
+      for (const p of paragraphs) assert.ok(visible.includes(p));
+    }
+    for (const mode of ['driving','transit']) assert.ok(hrefs(html).includes(regionalRoute(guide.city,mode)));
+    assert.ok(visible.includes('Veldovenweg 17'));
+    assert.ok(visible.includes('7621 GR Borne'));
+  }
 });

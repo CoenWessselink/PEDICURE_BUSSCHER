@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ArrowLeft, ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CalendarDays, Clock3, Phone, Mail, MapPin, Menu, X, Heart, Footprints, ShieldCheck, Sparkles, CircleAlert, LoaderCircle, Download, CalendarPlus, ListChecks } from 'lucide-react';
 import { api, euros, today } from './api.js';
-import { PAGE_META, PUBLIC_PRACTICE, LOCAL_PAGE_PATH, LOCAL_COPY, LOCAL_FAQ, CARE_PAGE_PATH, CARE_SECTIONS, CARE_FAQ, CARE_TEASER, canonicalPath, normalizePath, legacyPublicPath, applyPageMetadata } from './seo.js';
+import { PAGE_META, PUBLIC_PRACTICE, LOCAL_PAGE_PATH, LOCAL_COPY, LOCAL_FAQ, CARE_PAGE_PATH, CARE_SECTIONS, CARE_FAQ, CARE_TEASER, REGIONAL_GUIDES, REGION_HEADING, REGION_INTRO, ALMELO_PAGE_PATH, HENGELO_PAGE_PATH, regionalRoute, canonicalPath, normalizePath, legacyPublicPath, applyPageMetadata } from './seo.js';
 import './public.css';
 
 const RouterContext = createContext(null);
@@ -92,7 +92,7 @@ function Footer() {
   return <footer className="jb-footer">
     <div className="jb-shell jb-footer-grid">
       <div className="jb-footer-intro"><Link to="/"><img src="/assets/logo-wide-full-620.webp" width="270" height="54" alt="Joanne Busscher Pedicure Borne" loading="lazy" /></Link><p>Persoonlijke aandacht.<br />Verzorgde voeten. Een prettig gevoel.</p></div>
-      <div><h2>De praktijk</h2>{NAV.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}<Link to={LOCAL_PAGE_PATH}>Borne en omgeving</Link><Link to={CARE_PAGE_PATH}>Reguliere voetverzorging</Link></div>
+      <div><h2>De praktijk</h2>{NAV.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}<Link to={LOCAL_PAGE_PATH}>Borne en Twente</Link><Link to={CARE_PAGE_PATH}>Reguliere voetverzorging</Link></div>
       <div><h2>Contact</h2><a href={phoneHref(practice.phone)}>{practice.phone}</a><a href={`mailto:${practice.email}`}>{practice.email}</a><p>{practice.address}<br />{practice.postalCode} {practice.city}</p><p className="jb-muted">Behandeling op afspraak.</p></div>
       <div className="jb-footer-action"><h2>Een moment voor uzelf</h2><p>Bekijk de behandelingen en neem contact op om uw bezoek te plannen.</p><ButtonLink /></div>
     </div>
@@ -153,7 +153,7 @@ function Home() {
     <section className="jb-section"><div className="jb-shell"><div className="jb-heading-row"><SectionHeading eyebrow="De behandelingen" title={<>Verzorging die<br /><em>bij u past.</em></>}>Een eerste bezoek of een vertrouwde vervolgafspraak: kies wat u nodig heeft.</SectionHeading><Link to="/behandelingen" className="jb-inline-link">Alle behandelingen<ArrowRight size={16} /></Link></div><ServiceCards limit={3} /></div></section>
     <section className="jb-section jb-first-visit"><div className="jb-shell jb-first-grid"><div className="jb-monogram" aria-hidden="true"><span>J<span>B</span></span><Footprints size={42} /></div><div><p className="jb-eyebrow">Aangenaam, Joanne</p><h2>Een rustig moment.<br /><em>Alle aandacht voor u.</em></h2><p>Voetverzorging begint met luisteren. Tijdens uw bezoek bespreken we uw wensen en nemen we de behandeling rustig door. U krijgt praktische uitleg voor de verzorging thuis.</p><p>Komt u voor het eerst? Daar maken we graag wat extra ruimte voor.</p><ButtonLink to="/eerste-afspraak" secondary>Zo gaat uw eerste bezoek</ButtonLink></div></div></section>
     <section className="jb-section"><div className="jb-shell"><SectionHeading eyebrow="Eenvoudig geregeld" title="Uw afspraak, in een paar stappen." centered /><div className="jb-steps-grid">{steps.map(([n, h, p]) => <div key={n}><span>{n}</span><h3>{h}</h3><p>{p}</p></div>)}</div></div></section>
-    <section className="jb-section jb-local-home"><div className="jb-shell jb-local-home-grid"><div><SectionHeading eyebrow="Borne & omgeving" title={LOCAL_COPY.homeHeading}>{LOCAL_COPY.homeIntro}</SectionHeading><div className="jb-local-links"><Link className="jb-inline-link" to={LOCAL_PAGE_PATH}>Bereid uw bezoek aan Borne voor<ArrowRight size={16} aria-hidden="true" /></Link><Link className="jb-inline-link" to="/contact">Contact en route<ArrowRight size={16} aria-hidden="true" /></Link></div></div><LocalPracticeCard compact /></div></section>
+    <section className="jb-section jb-local-home"><div className="jb-shell jb-local-home-grid"><div><SectionHeading eyebrow="Borne & omgeving" title={LOCAL_COPY.homeHeading}>{LOCAL_COPY.homeIntro}</SectionHeading><div className="jb-local-links"><Link className="jb-inline-link" to={LOCAL_PAGE_PATH}>Borne, Twente, Almelo en Hengelo<ArrowRight size={16} aria-hidden="true" /></Link><Link className="jb-inline-link" to="/contact">Contact en route<ArrowRight size={16} aria-hidden="true" /></Link></div></div><LocalPracticeCard compact /></div></section>
     <CareTeaser /><FAQ /><BookingBanner />
   </>;
 }
@@ -178,6 +178,7 @@ function LocalArea() {
       <article className="jb-editorial jb-local-editorial">
         <section aria-labelledby="local-treatment"><h2 id="local-treatment">{LOCAL_COPY.visitHeading}</h2><p>{LOCAL_COPY.visitText}</p><div className="jb-local-links"><Link className="jb-inline-link" to="/behandelingen">Bekijk de behandelingen<ArrowRight size={16} aria-hidden="true" /></Link><Link className="jb-inline-link" to="/tarieven">Bekijk de tarieven<ArrowRight size={16} aria-hidden="true" /></Link></div></section>
         <section aria-labelledby="local-first-visit"><h2 id="local-first-visit">Voor het eerst bij Joanne?</h2><p>Lees vooraf hoe uw eerste afspraak verloopt. Tijdens uw bezoek is er tijd om kennis te maken, uw wensen te bespreken en de behandeling door te nemen. Heeft u een vraag over de voorbereiding? Neem gerust contact op.</p><Link className="jb-inline-link" to="/eerste-afspraak">Zo gaat uw eerste bezoek<ArrowRight size={16} aria-hidden="true" /></Link></section>
+        <RegionalLinks />
         <section aria-labelledby="local-location"><h2 id="local-location">{LOCAL_COPY.locationHeading}</h2><p>{LOCAL_COPY.locationText}</p><Link className="jb-inline-link" to="/contact">Contact en route<ArrowRight size={16} aria-hidden="true" /></Link></section>
       </article>
       <LocalPracticeCard />
@@ -189,6 +190,17 @@ function LocalArea() {
 
 function PageIntro({ eyebrow, title, children }) { return <section className="jb-page-intro"><div className="jb-shell"><p className="jb-eyebrow">{eyebrow}</p><h1>{title}</h1>{children && <p>{children}</p>}</div></section>; }
 
+function RegionalLinks() {
+  return <section><h2>{REGION_HEADING}</h2><p>{REGION_INTRO}</p>{Object.entries(REGIONAL_GUIDES).map(([to, guide]) => <div key={to}><h3><Link to={to} className="jb-inline-link">{guide.linkLabel}<ArrowRight size={16} aria-hidden="true" /></Link></h3><p>{guide.summary}</p></div>)}</section>;
+}
+function RegionalVisit({ path }) {
+  const guide = REGIONAL_GUIDES[path];
+  return <><PageIntro eyebrow="Bezoek de praktijk in Borne" title={PAGE_META[path][2]}>{PAGE_META[path][3]}</PageIntro>
+    <section className="jb-section jb-section-topless"><div className="jb-shell jb-detail-grid">
+      <article className="jb-editorial jb-local-editorial">{guide.sections.map(({title, paragraphs, links, route}) => <section key={title}><h2>{title}</h2>{paragraphs.map(p => <p key={p}>{p}</p>)}{route && <div className="jb-local-links"><a className="jb-inline-link" href={regionalRoute(guide.city, 'driving')} target="_blank" rel="noreferrer">Route per auto<ArrowUpRight size={17} aria-hidden="true" /></a><a className="jb-inline-link" href={regionalRoute(guide.city, 'transit')} target="_blank" rel="noreferrer">Route met openbaar vervoer<ArrowUpRight size={17} aria-hidden="true" /></a></div>}{links && <div className="jb-local-links">{links.map(([to,label]) => <Link key={to} to={to} className="jb-inline-link">{label}<ArrowRight size={16} aria-hidden="true" /></Link>)}</div>}</section>)}<section><Link to={LOCAL_PAGE_PATH} className="jb-inline-link">Pedicure in Twente: Borne en omgeving<ArrowRight size={16} aria-hidden="true" /></Link></section></article>
+      <LocalPracticeCard />
+    </div></section><FAQ title={`Praktische vragen over uw bezoek vanuit ${guide.city.split(',')[0]}`} items={guide.faq} /><BookingBanner /></>;
+}
 function CareTeaser() {
   return <section className="jb-section"><div className="jb-shell"><div className="jb-soft-panel jb-split-panel"><div><h2>{CARE_TEASER.heading}</h2><p>{CARE_TEASER.text}</p></div><ButtonLink to={CARE_PAGE_PATH} secondary>{CARE_TEASER.label}</ButtonLink></div></div></section>;
 }
@@ -595,6 +607,8 @@ export default function PublicApp() {
     case '/over-joanne': page = <About />; break;
     case '/contact': page = <Contact />; break;
     case LOCAL_PAGE_PATH: page = <LocalArea />; break;
+    case ALMELO_PAGE_PATH:
+    case HENGELO_PAGE_PATH: page = <RegionalVisit path={pathname} />; break;
     case CARE_PAGE_PATH: page = <FootCare />; break;
     case '/privacy': page = <Policies privacy />; break;
     case '/voorwaarden': page = <Policies />; break;
