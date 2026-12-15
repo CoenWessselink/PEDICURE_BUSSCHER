@@ -5,6 +5,8 @@ Veldovenweg 17, 7621 GR Borne. De pagina `/pedicure-borne-omgeving/` helpt ook
 bezoekers uit Hertme, Zenderen, Hengelo en Delden hun bezoek aan Borne voor te
 bereiden. Dit zijn geen afzonderlijke vestigingen of bevestigde aan-huisdiensten.
 
+De positionering is uitsluitend reguliere pedicure en persoonlijke voetverzorging. De gids `/voetverzorging-borne/` helpt bezoekers die een verzorgingsmoment zoeken en verwijst naar de echte behandelingen, actuele tarieven en afspraakroute. Geen medische specialismen, behandelclaims of fictieve vestigingen.
+
 ## Inhoud en technische afspraken
 
 - `src/seo.js` is de gezamenlijke bron voor titels, omschrijvingen, hoofdkoppen,
