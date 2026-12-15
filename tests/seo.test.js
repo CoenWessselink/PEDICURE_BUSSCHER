@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import {
   SITE_ORIGIN, PUBLIC_PRACTICE, PAGE_META, PRIVATE_PATHS,
-  LOCAL_PAGE_PATH, LOCAL_COPY, LOCAL_FAQ, SOCIAL_IMAGE, SOCIAL_IMAGE_ALT,
+  LOCAL_PAGE_PATH, LOCAL_COPY, LOCAL_FAQ, CARE_PAGE_PATH, CARE_SECTIONS, CARE_FAQ, CARE_TEASER, SOCIAL_IMAGE, SOCIAL_IMAGE_ALT,
   normalizePath, canonicalPath, canonicalUrl, legacyPublicPath,
   pageSeo, structuredData, structuredDataJson,
 } from '../src/seo.js';
@@ -236,4 +236,24 @@ test('private and unknown route metadata cannot produce an indexable graph', () 
     assert.equal(structuredDataJson(path), null, path);
   }
   assert.equal(pageSeo('/onbekend/').canonical, null);
+});
+
+test('reguliere voetverzorging has distinct visible content, contextual internal links and a truthful service graph', async () => {
+  const page = await readPage(CARE_PAGE_PATH);
+  const body = textContent(elements(page, 'main')[0].content);
+  for (const {title, paragraphs, links} of CARE_SECTIONS) {
+    assert.ok(body.includes(title), title);
+    for (const paragraph of paragraphs) assert.ok(body.includes(paragraph), paragraph);
+    for (const [path] of links) assert.ok(hrefs(page).includes(canonicalPath(path)), path);
+  }
+  for (const [q,a] of CARE_FAQ) { assert.ok(body.includes(q)); assert.ok(body.includes(a)); }
+  for (const path of ['/', '/behandelingen', LOCAL_PAGE_PATH]) {
+    const source = await readPage(path);
+    assert.ok(hrefs(source).includes(canonicalPath(CARE_PAGE_PATH)));
+    assert.ok(textContent(source).includes(CARE_TEASER.heading));
+  }
+  const graph = JSON.parse(jsonScripts(page)[0].content)['@graph'];
+  assert.equal(graph.find(item=>item['@type']==='Service').serviceType, 'Reguliere pedicure');
+  assert.equal(graph.filter(item=>item['@type']==='HealthAndBeautyBusiness').length, 1);
+  assert.doesNotMatch(body, /medisch(?:e)? pedicure|diabetische voet|geneest|zorgverzekering/i);
 });
