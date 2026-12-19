@@ -137,3 +137,20 @@ test('real regional guides retain city-specific copy, route links and the only B
     assert.ok(visible.includes('7621 GR Borne'));
   }
 });
+
+test('contextual visitor guidance and links are retained in the React page body, apart from the footer', async () => {
+  const { VISIT_GUIDES, practiceMap } = await import('../src/seo.js');
+  const pages = Object.keys(VISIT_GUIDES);
+  assert.deepEqual(pages.sort(), ['/behandelingen', '/contact', '/eerste-afspraak', '/tarieven']);
+  for (const [path, guide] of Object.entries(VISIT_GUIDES)) {
+    const { html } = renderAt(canonicalPath(path));
+    const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)[1];
+    const visible = textContent(main);
+    for (const copy of [guide.heading, ...guide.paragraphs]) assert.ok(visible.includes(copy), path + ' retains ' + copy);
+    for (const [href, label] of guide.links) {
+      assert.ok(visible.includes(label));
+      assert.ok(hrefs(main).includes(canonicalPath(href)), path + ' → ' + href);
+    }
+    if (path === '/contact') assert.ok(hrefs(main).includes(practiceMap()));
+  }
+});

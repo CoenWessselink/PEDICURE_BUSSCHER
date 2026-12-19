@@ -278,3 +278,31 @@ test('regional destination guides expose useful travel and booking links without
     assert.doesNotMatch(body,/medisch(?:e)? pedicure|geneest|zorgverzekering/i);
   }
 });
+
+test('regional descriptions are concise and name the actual destination in Borne', async () => {
+  for (const [path, city] of [['/pedicure-nabij-almelo', 'Almelo'], ['/pedicure-nabij-hengelo', 'Hengelo']]) {
+    const summary = meta(await readPage(path), 'name', 'description');
+    assert.ok(summary.length <= 160);
+    assert.ok(summary.includes(city) && summary.includes('Borne'));
+  }
+});
+
+test('static visitor guides keep practical links in the main content, and the map refers to one real address', async () => {
+  const { VISIT_GUIDES, practiceMap } = await import('../src/seo.js');
+  for (const [path, guide] of Object.entries(VISIT_GUIDES)) {
+    const html = await readPage(path);
+    const main = elements(html, 'main')[0].content;
+    for (const value of [guide.heading, ...guide.paragraphs]) assert.ok(textContent(main).includes(value));
+    for (const [target, label] of guide.links) {
+      assert.ok(hrefs(main).includes(canonicalPath(target)), path + ' → ' + target);
+      assert.ok(textContent(main).includes(label));
+    }
+    const graph = JSON.parse(jsonScripts(html)[0].content)['@graph'];
+    const offices = graph.filter(node => node['@type'] === 'HealthAndBeautyBusiness');
+    assert.equal(offices.length, 1);
+    const map = new URL(offices[0].hasMap);
+    assert.equal(map.origin, 'https://www.google.com');
+    assert.equal(map.searchParams.get('query'), 'Veldovenweg 17 7621 GR Borne');
+    if (path === '/contact') assert.ok(hrefs(main).includes(practiceMap()));
+  }
+});

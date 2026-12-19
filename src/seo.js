@@ -23,8 +23,8 @@ export const PAGE_META = {
   '/over-joanne': ['Over Joanne Busscher | Pedicure in Borne', 'Maak kennis met Joanne Busscher, pedicure in Borne. Persoonlijke aandacht, zorgvuldige voetverzorging en praktische uitleg voor thuis.', 'Joanne Busscher, uw pedicure in Borne', 'Persoonlijk contact en aandacht voor uw voeten staan centraal. Tijdens uw afspraak is er ruimte voor uw wensen, vragen en praktische uitleg voor thuis.'],
   '/contact': ['Contact en route | Joanne Busscher Pedicure Borne', 'Contact met Joanne Busscher Pedicure: Veldovenweg 17, 7621 GR Borne. Bel 06-54331250 of bekijk de route naar de praktijk.', 'Contact en route naar de praktijk in Borne', 'U vindt Joanne Busscher Pedicure aan de Veldovenweg 17, 7621 GR Borne. Bel of mail gerust met een vraag over een behandeling of uw bezoek.'],
   [LOCAL_PAGE_PATH]: ['Pedicure Twente: Borne en omgeving | Joanne Busscher', 'Reguliere pedicure in Twente, gevestigd in Borne. Ook welkom vanuit Almelo, Hengelo, Hertme, Zenderen en Delden. Bekijk behandelingen, tarieven en route.', 'Pedicure in Twente: Borne en omgeving', 'Zoekt u een pedicure in Twente? Joanne Busscher biedt reguliere pedicure en persoonlijke voetverzorging aan de Veldovenweg 17 in Borne. Ook vanuit Almelo, Hengelo, Hertme, Zenderen en Delden kunt u een afspraak maken op deze locatie.'],
-  [ALMELO_PAGE_PATH]: ['Pedicure nabij Almelo | Joanne Busscher in Borne', 'Zoekt u reguliere pedicure in Almelo of omgeving? Bezoek Joanne Busscher in Borne. Vergelijk behandelingen en prijzen, bereid uw eerste afspraak voor en bekijk de route vanuit Almelo.', 'Pedicure nabij Almelo, bij Joanne in Borne', 'Woont u in Almelo en zoekt u een pedicure in de omgeving? Bij Joanne Busscher Pedicure in Borne bent u welkom voor reguliere voetverzorging. De praktijk heeft één locatie, aan de Veldovenweg 17 in Borne.'],
-  [HENGELO_PAGE_PATH]: ['Pedicure nabij Hengelo (Ov.) | Joanne Busscher Borne', 'Reguliere pedicure in de omgeving van Hengelo (Overijssel). Plan persoonlijke voetverzorging bij Joanne Busscher in Borne. Bekijk de route, afspraken en tarieven.', 'Pedicure nabij Hengelo (Overijssel)', 'Zoekt u vanuit Hengelo een plek voor persoonlijke voetverzorging? Joanne Busscher Pedicure is gevestigd in het nabijgelegen Borne. U bent welkom voor een eerste bezoek, een vervolgafspraak of een deelbehandeling in overleg.'],
+  [ALMELO_PAGE_PATH]: ['Pedicure nabij Almelo | Joanne Busscher in Borne', 'Vanuit Almelo naar Joanne Busscher Pedicure in Borne? Bekijk de route per auto of ov, de tarieven en wat u bij uw eerste afspraak kunt verwachten.', 'Pedicure nabij Almelo, bij Joanne in Borne', 'Woont u in Almelo en zoekt u een pedicure in de omgeving? Bij Joanne Busscher Pedicure in Borne bent u welkom voor reguliere voetverzorging. De praktijk heeft één locatie, aan de Veldovenweg 17 in Borne.'],
+  [HENGELO_PAGE_PATH]: ['Pedicure nabij Hengelo (Ov.) | Joanne Busscher Borne', 'Plan uw pedicureafspraak in Borne vanuit Hengelo (Overijssel). Bekijk de reistijd per auto of ov, de behandelduur en hoe u een vervolgafspraak maakt.', 'Pedicure nabij Hengelo (Overijssel)', 'Zoekt u vanuit Hengelo een plek voor persoonlijke voetverzorging? Joanne Busscher Pedicure is gevestigd in het nabijgelegen Borne. U bent welkom voor een eerste bezoek, een vervolgafspraak of een deelbehandeling in overleg.'],
   [CARE_PAGE_PATH]: ['Reguliere voetverzorging in Borne | Joanne Busscher', 'Verzorgde voeten en nagels? Lees over reguliere pedicure, een verzorgingsmoment en het kiezen van een passende afspraak bij Joanne Busscher in Borne.', 'Persoonlijke voetverzorging in Borne', 'Verzorgde voeten verdienen ook aandacht als u geen specifieke klacht heeft. Bij Joanne Busscher kunt u terecht voor reguliere pedicure in Borne, met ruimte om uw verzorgingswensen te bespreken.'],
   '/afspraak': ['Pedicureafspraak in Borne | Joanne Busscher', 'Regel uw pedicureafspraak bij Joanne Busscher in Borne. Bekijk de behandelingen en mogelijkheden om een afspraak te plannen of neem persoonlijk contact op.', 'Maak uw pedicureafspraak in Borne', 'Kies een behandeling en bekijk de mogelijkheden om uw bezoek te plannen. U controleert uw gegevens, behandeling en prijs voordat u de afspraak bevestigt.'],
   '/mijn-afspraak': ['Mijn afspraak | Joanne Busscher Pedicure', 'Bekijk of wijzig uw afspraak via uw persoonlijke beveiligde koppeling.', 'Uw afspraak beheren', 'Gebruik de persoonlijke koppeling uit uw afspraakbevestiging om uw afspraak te bekijken of te wijzigen.'],
@@ -67,8 +67,50 @@ export const REGIONAL_GUIDES = {
     faq: [['Kan ik vanuit Hengelo naar Joanne Busscher Pedicure?', 'Ja, bezoekers uit Hengelo (Overijssel) zijn welkom op de praktijklocatie in Borne.'], ['Waar kan ik een vervolgafspraak regelen?', 'Bekijk de afspraakpagina of overleg persoonlijk met Joanne over een passend moment.']],
   },
 };
+// The contact and visitor guidance must remain available when live services
+// are still loading, including on the prerendered pages.
+export const VISIT_GUIDES = {
+  '/contact': {
+    heading: 'Uw route naar de praktijk in Borne',
+    paragraphs: [
+      'Vertrekt u vanuit Almelo of Hengelo? Kies hieronder uw vertrekplaats en daarna de auto of het openbaar vervoer. De routeplanner heeft het praktijkadres in Borne al als bestemming. Vervang de plaatsnaam bij het vertrekpunt door uw eigen adres voor de route vanaf uw voordeur.',
+      'Reist u vanaf een andere plek? Open de kaart bij het praktijkadres en kies daar uw vertrekpunt.',
+      'Kies de dag van uw afspraak en stel de aankomsttijd in. Zo ziet u ook de overstappen en de looproute vanaf de halte als u met het openbaar vervoer reist.',
+    ],
+    links: [...Object.entries(REGIONAL_GUIDES).map(([path, guide]) => [path, guide.linkLabel]), [LOCAL_PAGE_PATH, 'Borne en omgeving']],
+  },
+  '/eerste-afspraak': {
+    heading: 'Wanneer staat uw afspraak vast?',
+    paragraphs: [
+      'Kunt u zelf een tijd kiezen? Controleer na het boeken of u de bevestiging met datum en tijd ziet. Bewaar de persoonlijke link bij uw bevestiging om uw afspraak later terug te vinden.',
+      'Heeft u bij een aanvraag uw voorkeursdagen doorgegeven? Joanne neemt contact met u op om een datum en tijd af te spreken. Ook als u zich op de wachtlijst heeft gezet, staat er nog geen afspraak vast. Wacht op de bevestiging voordat u naar Borne vertrekt.',
+    ],
+    links: [['/voorwaarden', 'Afspraken wijzigen of annuleren'], ['/contact', 'Overleg met Joanne']],
+  },
+  '/tarieven': {
+    heading: 'Welke prijs en tijd gelden voor uw bezoek?',
+    paragraphs: [
+      'Komt u voor het eerst bij Joanne, ook als u al bij een andere pedicure bent geweest? Kijk dan bij de eerste afspraak met intake. De tijd voor de kennismaking is daarin meegenomen. Bent u al eerder bij Joanne geweest, kijk dan bij de vervolgbehandeling.',
+      'Wilt u alleen een deelbehandeling? Vraag Joanne vooraf welke verzorging mogelijk is, hoeveel tijd u hiervoor moet reserveren en welk bedrag daarbij hoort. Zo kunt u de behandeling en uw reis naar Borne samen plannen.',
+    ],
+    links: [['/eerste-afspraak', 'Wat houdt de intake in?'], ['/behandelingen', 'Vergelijk de behandelingen'], ['/contact', 'Vraag naar een deelbehandeling']],
+  },
+  '/behandelingen': {
+    heading: 'Twijfelt u over een deelbehandeling?',
+    paragraphs: [
+      'Wilt u bijvoorbeeld alleen uw nagels laten verzorgen? Bespreek vooraf met Joanne wat u graag wilt laten doen. Zij kan u vertellen of een deelbehandeling past, welke tijd daarvoor nodig is en wat het kost.',
+    ],
+    links: [['/contact', 'Bespreek uw wensen'], ['/tarieven', 'Prijzen en behandelduur']],
+  },
+};
+
 export const REGION_HEADING = 'Uw pedicureafspraak vanuit Almelo of Hengelo';
 export const REGION_INTRO = 'Borne ligt in Twente. Wilt u ook buiten uw eigen woonplaats kijken voor een reguliere pedicure? Bereid uw bezoek aan de praktijk in Borne voor met deze informatie over uw vertrekplaats en afspraak.';
+export function practiceMap(practice = PUBLIC_PRACTICE) {
+  const { address, postalCode, city } = practice;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([address, postalCode, city].join(' '))}`;
+}
+
 export function regionalRoute(city, mode) {
   return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(city + ', Nederland')}&destination=${encodeURIComponent(PUBLIC_PRACTICE.address + ', ' + PUBLIC_PRACTICE.postalCode + ' ' + PUBLIC_PRACTICE.city + ', Nederland')}&travelmode=${mode}`;
 }
@@ -133,7 +175,7 @@ export function structuredData(path) {
   if (!page.indexable) return null;
   const businessId = `${SITE_ORIGIN}/#business`;
   const graph = [
-    { '@type': 'HealthAndBeautyBusiness', '@id': businessId, name: PUBLIC_PRACTICE.name, url: `${SITE_ORIGIN}/`, telephone: '+31654331250', email: PUBLIC_PRACTICE.email, logo: SOCIAL_IMAGE, address: { '@type': 'PostalAddress', streetAddress: PUBLIC_PRACTICE.address, postalCode: PUBLIC_PRACTICE.postalCode, addressLocality: PUBLIC_PRACTICE.city, addressCountry: 'NL' } },
+    { '@type': 'HealthAndBeautyBusiness', '@id': businessId, name: PUBLIC_PRACTICE.name, url: `${SITE_ORIGIN}/`, telephone: '+31654331250', email: PUBLIC_PRACTICE.email, logo: SOCIAL_IMAGE, hasMap: practiceMap(), address: { '@type': 'PostalAddress', streetAddress: PUBLIC_PRACTICE.address, postalCode: PUBLIC_PRACTICE.postalCode, addressLocality: PUBLIC_PRACTICE.city, addressCountry: 'NL' } },
     { '@type': 'WebSite', '@id': `${SITE_ORIGIN}/#website`, url: `${SITE_ORIGIN}/`, name: PUBLIC_PRACTICE.name, inLanguage: 'nl-NL', publisher: { '@id': businessId } },
     { '@type': 'WebPage', '@id': `${page.canonical}#webpage`, url: page.canonical, name: page.title, description: page.description, inLanguage: 'nl-NL', isPartOf: { '@id': `${SITE_ORIGIN}/#website` }, about: { '@id': businessId } },
   ];
