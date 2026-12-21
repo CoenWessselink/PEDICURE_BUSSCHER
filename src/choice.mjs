@@ -2,7 +2,7 @@ const pages = [
   [
     "/behandelingen",
     "Welke behandeling past bij uw bezoek?",
-    "Bij uw eerste bezoek in Borne is er tijdens de intake tijd om te bespreken wat u graag wilt laten verzorgen. Bent u al eerder geweest, vertel dan wat er sinds uw vorige afspraak is veranderd.",
+    "Wilt u uw nagels laten knippen en ook eelt laten verzorgen? Bespreek beide wensen bij de intake. Bij een vervolgbezoek kunt u aangeven wat de vorige keer goed beviel en waar u nu extra aandacht voor wilt.",
     "Ik wil alleen mijn nagels laten verzorgen. Wat kies ik?",
     "Vraag vooraf of een deelbehandeling past. Vermeld kort wat u wilt laten doen en of u al eerder bent geweest."
   ],
@@ -30,7 +30,7 @@ const pages = [
   [
     "/",
     "Een afspraak bij Joanne in Borne",
-    "Bekijk vooraf welke behandeling bij u past, hoeveel tijd u nodig heeft en wat het bezoek kost.",
+    "Komt u voor het eerst voor voetverzorging? Kies een behandeling met intake. Bent u al eerder bij Joanne geweest en wilt u dezelfde verzorging? Bekijk dan de vervolgbehandeling bij de tarieven.",
     "Waar vindt de behandeling plaats?",
     "U bent welkom op afspraak aan de Veldovenweg 17 in Borne. Op de contactpagina vindt u de route."
   ]
@@ -39,5 +39,5 @@ export function choice(path){
  const item=pages.find(row=>row[0]===path)
  if(!item)return ''
  const [,heading,copy,question,answer]=item
- return '<section class="jp-section jb-shell" style="padding-block:1.5rem"><h2>'+heading+'</h2><p>'+copy+'</p><details><summary>'+question+'</summary><p>'+answer+'</p></details><p>'+[['/behandelingen','Behandelingen'],['/tarieven','Prijzen en duur'],['/contact','Contact en route'],['/afspraak','Afspraak maken']].filter(([url])=>url!==path).map(([url,t])=>'<a href="'+url+'/">'+t+'</a>').join(' · ')+'</p></section>'
+ return '<section class="jp-section jb-shell" style="padding-block:1.5rem"><h2>'+heading+'</h2><p>'+copy+'</p><details><summary>'+question+'</summary><p>'+answer+'</p></details><p>'+[['/behandelingen','Behandelingen'],['/voetverzorging-borne','Voetverzorging in Borne'],['/tarieven','Prijzen en duur'],['/contact','Contact en route'],['/afspraak','Afspraak maken']].filter(([url])=>url!==path).map(([url,t])=>'<a href="'+url+'/">'+t+'</a>').join(' · ')+'</p></section>'
 }
