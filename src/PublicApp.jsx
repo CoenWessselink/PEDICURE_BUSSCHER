@@ -1,3 +1,4 @@
+import {choice} from './choice.mjs';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ArrowLeft, ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CalendarDays, Clock3, Phone, Mail, MapPin, Menu, X, Heart, Footprints, ShieldCheck, Sparkles, CircleAlert, LoaderCircle, Download, CalendarPlus, ListChecks } from 'lucide-react';
 import { api, euros, today } from './api.js';
@@ -628,5 +629,5 @@ export default function PublicApp() {
     case '/mijn-afspraak': page = <ManageAppointment key={location.split('#')[1] || ''} />; break;
     default: page = <NotFound />;
   }
-  return <RouterContext.Provider value={{ navigate, pathname, location }}><PracticeContext.Provider value={value}><div className="jb-public"><a className="jb-skip-link" href="#jb-main">Naar de inhoud</a><Header /><main id="jb-main">{page}</main><Footer />{pathname !== '/afspraak' && pathname !== '/mijn-afspraak' && <div className="jb-mobile-book"><Link to="/afspraak">Afspraak maken<ArrowUpRight size={18} /></Link></div>}</div></PracticeContext.Provider></RouterContext.Provider>;
+  return <RouterContext.Provider value={{ navigate, pathname, location }}><PracticeContext.Provider value={value}><div className="jb-public"><a className="jb-skip-link" href="#jb-main">Naar de inhoud</a><Header /><main id="jb-main">{page}{choice(pathname) && <div dangerouslySetInnerHTML={{__html:choice(pathname)}} />}</main><Footer />{pathname !== '/afspraak' && pathname !== '/mijn-afspraak' && <div className="jb-mobile-book"><Link to="/afspraak">Afspraak maken<ArrowUpRight size={18} /></Link></div>}</div></PracticeContext.Provider></RouterContext.Provider>;
 }
