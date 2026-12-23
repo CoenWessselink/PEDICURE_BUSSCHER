@@ -1,7 +1,7 @@
 import {choice} from '../src/choice.mjs';
 import { build } from 'vite';
 import { build as bundle } from 'esbuild';
-import { readFile,writeFile,mkdir,cp } from 'node:fs/promises';
+import { readdir,readFile,writeFile,mkdir,cp } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { SITE_ORIGIN, PUBLIC_PRACTICE, PAGE_META, PRIVATE_PATHS, LOCAL_PAGE_PATH, LOCAL_COPY, LOCAL_FAQ, CARE_PAGE_PATH, CARE_SECTIONS, CARE_FAQ, CARE_TEASER, REGIONAL_GUIDES, VISIT_GUIDES, practiceMap, REGION_HEADING, REGION_INTRO, regionalRoute, SOCIAL_IMAGE, SOCIAL_IMAGE_ALT, canonicalPath, canonicalUrl, pageSeo, structuredDataJson } from '../src/seo.js';
@@ -11,6 +11,18 @@ let sha=process.env.CF_PAGES_COMMIT_SHA||process.env.BUILD_SHA;
 if(!sha){try{sha=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();}catch{sha='local';}}
 await bundle({entryPoints:['server/worker.js'],outfile:'dist/_worker.js',bundle:true,format:'esm',target:'es2022',platform:'browser',minify:true,define:{__BUILD_SHA__:JSON.stringify(sha)},external:['cloudflare:workers','cloudflare:sockets']});
 const origin=SITE_ORIGIN;
+const contactFile = ['BEGIN:VCARD','VERSION:3.0','N:Busscher;Joanne;;;','FN:'+PUBLIC_PRACTICE.name,
+ 'ORG:'+PUBLIC_PRACTICE.name,'TEL;TYPE=WORK,VOICE:+31654331250',
+ 'ADR;TYPE=WORK:;;'+PUBLIC_PRACTICE.address+';'+PUBLIC_PRACTICE.city+';;'+PUBLIC_PRACTICE.postalCode+';Nederland',
+ 'URL:'+origin+'/','END:VCARD',''].join('\r\n')
+await writeFile('dist/joanne-busscher-pedicure.vcf',contactFile)
+const assets=await readdir('dist/assets')
+const publicEntry=assets.find(name=>/^PublicApp-[\w-]+\.js$/.test(name))
+const publicStyle=assets.find(name=>/^PublicApp-[\w-]+\.css$/.test(name))
+const preload=[publicEntry && `<link rel="modulepreload" crossorigin href="/assets/${publicEntry}">`,
+ publicStyle && `<link rel="preload" as="style" crossorigin href="/assets/${publicStyle}">`].filter(Boolean).join('')
+const heroHint='<link rel="preload" as="image" type="image/webp" imagesrcset="/assets/hero-praktijkruimte-960.webp 960w, /assets/hero-praktijkruimte-1400.webp 1400w" imagesizes="(max-width: 760px) 100vw, 52vw" fetchpriority="high">'
+
 const routes=PAGE_META;
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const privateRoutes = PRIVATE_PATHS;
@@ -21,7 +33,7 @@ const treatments = '<div class="jp-cards"><section><h2>Eerste afspraak met intak
 // Useful page-specific content is present before JavaScript loads. Prices and
 // availability stay live data; a static build must not publish stale amounts.
 const detail = {
- '/': `${bookingLink}<section class="jp-section"><h2>Verzorging die bij u past</h2><p>Komt u voor het eerst, dan kiest u een afspraak met intake. Bent u al klant, dan kunt u direct een vervolgafspraak plannen. We bespreken de behandeling en geven praktische uitleg voor de verzorging thuis.</p>${treatments}</section><section class="jp-section"><h2>Uw afspraak eenvoudig geregeld</h2><ol><li>Kies of u voor het eerst komt of al klant bent.</li><li>Kies een behandeling en bekijk de beschikbare tijden.</li><li>Vul uw contactgegevens in en controleer uw afspraak voordat u bevestigt.</li></ol><p>Een account aanmaken is niet nodig. Bewaar uw persoonlijke afspraaklink om uw bezoek te bekijken of te wijzigen.</p></section><section class="jp-section"><h2>Welkom in Borne</h2>${contact}</section>`,
+ '/': `${bookingLink}<p>Bekijk de <a href="/tarieven/">tarieven en behandeltijd</a> of plan uw <a href="/contact/">route naar de praktijk in Borne</a>.</p><section class="jp-section"><h2>Verzorging die bij u past</h2><p>Komt u voor het eerst, dan kiest u een afspraak met intake. Bent u al klant, dan kunt u direct een vervolgafspraak plannen. We bespreken de behandeling en geven praktische uitleg voor de verzorging thuis.</p>${treatments}</section><section class="jp-section"><h2>Uw afspraak eenvoudig geregeld</h2><ol><li>Kies of u voor het eerst komt of al klant bent.</li><li>Kies een behandeling en bekijk de beschikbare tijden.</li><li>Vul uw contactgegevens in en controleer uw afspraak voordat u bevestigt.</li></ol><p>Een account aanmaken is niet nodig. Bewaar uw persoonlijke afspraaklink om uw bezoek te bekijken of te wijzigen.</p></section><section class="jp-section"><h2>Welkom in Borne</h2>${contact}</section>`,
  '/behandelingen': `${treatments}<section class="jp-section"><h2>Welke afspraak kiest u?</h2><p>Kies een eerste afspraak wanneer u nog niet eerder bij Joanne bent geweest. Voor een volgende behandeling kiest u een vervolgafspraak. Bij het boeken krijgt u de actuele duur en prijs te zien, voordat u uw keuze bevestigt.</p><p>Heeft u een specifieke vraag of twijfelt u welke behandeling geschikt is? Neem rechtstreeks contact op. Relevante bijzonderheden bespreekt u persoonlijk met Joanne.</p>${bookingLink}</section><section class="jp-section"><h2>Vragen over voetverzorging</h2>${contact}<p>Meer praktische informatie staat bij <a href="/eerste-afspraak">uw eerste afspraak</a> en bij de <a href="/tarieven">tarieven</a>.</p></section>`,
  '/eerste-afspraak': `<section class="jp-section"><h2>Ruimte voor een goede start</h2><ol><li><strong>Kennismaken.</strong> We bespreken uw wensen en hoe uw voeten aanvoelen.</li><li><strong>De behandeling.</strong> Joanne bekijkt uw voeten en bespreekt welke verzorging passend is.</li><li><strong>Advies voor thuis.</strong> U krijgt praktische uitleg en kunt een vervolgafspraak plannen.</li></ol></section><section class="jp-section"><h2>Voorbereiden op uw afspraak</h2><p>Kom op het afgesproken tijdstip en neem eventuele relevante informatie mee. Heeft u een vraag over uw voeten of twijfelt u of een behandeling geschikt is? Neem vooraf even contact op.</p><p>Kies online de behandeling voor een eerste bezoek. Controleer de gereserveerde tijd en de prijs.</p><p>Bekijk vóór uw eerste bezoek de <a href="/behandelingen/">pedicurebehandelingen</a> en <a href="/tarieven/">actuele tarieven</a>. Woont u in Borne of omgeving? Lees meer over <a href="/voetverzorging-borne/">reguliere voetverzorging in Borne</a> en <a href="/contact/">de route naar de praktijk</a>.</p><a class="jp-button" href="/afspraak?bezoek=eerste">Plan uw eerste bezoek <span aria-hidden="true">↗</span></a></section><section class="jp-section"><h2>Eerst iets vragen?</h2>${contact}</section>`,
  '/tarieven': `<section class="jp-section"><h2>Een behandeling kiezen</h2><p>De praktijk biedt een eerste afspraak met intake, een pedicurevervolgbehandeling en deelbehandelingen in overleg. Bekijk bij het online kiezen van uw behandeling de actuele prijs en duur.</p><p>De getoonde bedragen bij het boeken zijn klantprijzen. Aanvullende handelingen en de bijbehorende kosten worden eerst met u besproken.</p>${bookingLink}<p><a href="/behandelingen">Lees wat de behandelingen inhouden</a>.</p></section><section class="jp-section"><h2>Betalen en uw factuur</h2><p>Betaling vindt plaats volgens de afspraken die u met Joanne maakt. De beschikbare betaalwijze en een eventuele betalingstermijn staan op de factuur of worden tijdens uw bezoek toegelicht.</p></section><section class="jp-section"><h2>Vragen over de prijs?</h2>${contact}</section>`,
@@ -111,7 +123,7 @@ for(const path of outputPaths){
  if(!hasCanonical&&page.canonical)html=html.replace('</head>',`<link rel="canonical" href="${page.canonical}"/></head>`);
  html=replaceRootContents(html,renderFallback(path,h1,copy));
  html=html.replace(/<script\b[^>]*\btype\s*=\s*["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi,'');
- html=html.replace('</head>',`${fallbackStyle}</head>`);
+ html=html.replace('</head>',`${privateRoutes.includes(path) ? "" : preload}${path==="/" ? heroHint : ""}${fallbackStyle}</head>`);
  const json=structuredDataJson(path);
  if(json){
   jsonLdHashes.add(`'sha256-${createHash('sha256').update(json).digest('base64')}'`);
@@ -131,7 +143,7 @@ const indexedRoutes=Object.keys(routes).filter(p=>!privateRoutes.includes(p));
 await writeFile('dist/sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexedRoutes.map(p=>`  <url><loc>${publicUrl(p)}</loc></url>`).join('\n')}\n</urlset>\n`);
 // Noindex entry pages remain crawlable so crawlers can see the directive.
 // Authentication, not robots rules, protects the underlying private records.
-await writeFile('dist/robots.txt',`User-agent: *\nAllow: /\nAllow: /api/public/config$\nDisallow: /api/\nSitemap: ${origin}/sitemap.xml\n`);
+await writeFile('dist/robots.txt',`User-agent: *\nAllow: /\nAllow: /api/public/config$\nDisallow: /api/\nDisallow: /cdn-cgi/l/email-protection\nSitemap: ${origin}/sitemap.xml\n`);
 await writeFile('dist/_routes.json',JSON.stringify({version:1,include:['/api/*'],exclude:[]}));
 const csp=`default-src 'self'; script-src 'self' ${[...jsonLdHashes].join(' ')}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'`;
 await writeFile('dist/_headers',`/*\n  Content-Security-Policy: ${csp}\n  X-Content-Type-Options: nosniff\n  Strict-Transport-Security: max-age=2592000\n  Referrer-Policy: same-origin\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n/404.html\n  X-Robots-Tag: noindex, nofollow\n/api/*\n  Cache-Control: no-store\n/beheer*\n  X-Robots-Tag: noindex, nofollow\n/mijn-afspraak*\n  X-Robots-Tag: noindex, nofollow\n`);

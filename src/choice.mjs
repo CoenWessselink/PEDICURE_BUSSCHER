@@ -9,7 +9,7 @@ const pages = [
   [
     "/tarieven",
     "Tijd reserveren voor uw bezoek",
-    "Vergelijk de prijs en duur bij de behandeling die bij u past. Houd voor uw eerste bezoek rekening met de intake en plan ook tijd voor de reis naar Borne.",
+    "Neem de behandeltijd als uitgangspunt als u uw bezoek plant. Reken uw reistijd naar de praktijk in Borne apart mee.",
     "Waarom staat er soms ‘in overleg’?",
     "Bij een gerichte vraag bespreekt u eerst met Joanne welke verzorging en hoeveel tijd nodig zijn. Vraag daarbij naar het tarief voordat u boekt."
   ],
@@ -35,9 +35,37 @@ const pages = [
     "U bent welkom op afspraak aan de Veldovenweg 17 in Borne. Op de contactpagina vindt u de route."
   ]
 ]
+// These fragments are rendered by both the static build and the visitor app.
+// No client input, appointment data or hard-coded prices in this module.
+const visit = {
+ '/tarieven': `<h3>Welke prijs hoort bij uw afspraak?</h3>
+ <dl style="margin:0;display:grid;gap:.45rem">
+ <dt><strong>Eerste bezoek</strong></dt><dd style="margin:0">Kijk naar het tarief mét intake. De tijd voor kennismaking hoort bij deze afspraak.</dd>
+ <dt><strong>Opnieuw naar Joanne</strong></dt><dd style="margin:0">Wilt u dezelfde verzorging als bij uw vorige bezoek? Vergelijk de duur en prijs van de vervolgbehandeling.</dd>
+ <dt><strong>Eén onderdeel</strong></dt><dd style="margin:0">Vraag bij een deelbehandeling eerst wat er binnen de afgesproken tijd en prijs valt.</dd></dl>`,
+ '/contact': `<h3>De route op uw telefoon</h3>
+ <p>Gebruik Veldovenweg 17, 7621 GR Borne als bestemming. Bewaar het praktijknummer bij uw contacten, zodat u onderweg kunt bellen als u de ingang niet kunt vinden.</p>
+ <p><a download href="/joanne-busscher-pedicure.vcf">Bewaar de praktijkgegevens (.vcf)</a></p>`,
+ '/eerste-afspraak': `<h2>Wat kost een eerste bezoek?</h2>
+ <p>Bekijk de <a href="/tarieven/">prijs en duur van een pedicure met intake</a>. Houd daarnaast tijd vrij voor de reis. Op de <a href="/contact/">contactpagina</a> vindt u de route en kunt u het telefoonnummer van de praktijk opslaan.</p>`
+}
+const destinations = {
+ '/': [['/tarieven/','Tarieven per behandeling'],['/contact/','Route en contact in Borne']],
+ '/behandelingen': [['/tarieven/','Prijzen en duur vergelijken'],['/contact/','Overleg over een deelbehandeling']],
+ '/tarieven': [['/eerste-afspraak/','Wat gebeurt er bij de intake?'],['/contact/','Vraag Joanne naar de kosten']],
+ '/contact': [['/tarieven/','Prijzen en behandeltijd'],['/afspraak/','Een afspraak maken']],
+ '/voetverzorging-borne': [['/behandelingen/','Kies een behandeling'],['/tarieven/','Bekijk de tarieven'],['/contact/','Route naar de praktijk']]
+}
 export function choice(path){
  const item=pages.find(row=>row[0]===path)
- if(!item)return ''
- const [,heading,copy,question,answer]=item
- return '<section class="jp-section jb-shell" style="padding-block:1.5rem"><h2>'+heading+'</h2><p>'+copy+'</p><details><summary>'+question+'</summary><p>'+answer+'</p></details><p>'+[['/behandelingen','Behandelingen'],['/voetverzorging-borne','Voetverzorging in Borne'],['/tarieven','Prijzen en duur'],['/contact','Contact en route'],['/afspraak','Afspraak maken']].filter(([url])=>url!==path).map(([url,t])=>'<a href="'+url+'/">'+t+'</a>').join(' · ')+'</p></section>'
+ if(!item&&!visit[path]) return ''
+ let body=visit[path]||''
+ if(item){
+   const [,heading,copy,question,answer]=item
+   const links=destinations[path].map(([href,text])=>'<a style="color:#77334a;text-decoration:underline;padding:.45rem 0" href="'+href+'">'+text+'</a>').join('')
+   body='<h2>'+heading+'</h2><p>'+copy+'</p>'+body+
+     '<details style="margin-top:1rem"><summary style="cursor:pointer;padding:.6rem 0"><strong>'+question+'</strong></summary><p>'+answer+'</p></details>'+
+     '<nav aria-label="Uw bezoek voorbereiden" style="display:flex;flex-wrap:wrap;gap:.25rem 1.3rem">'+links+'</nav>'
+ }
+ return '<section class="jp-section jb-shell" style="padding-block:1.5rem"><div style="max-width:46rem;margin:auto;border-radius:20px;background:#fbf4f2;padding:clamp(16px,4vw,36px);line-height:1.65;overflow-wrap:anywhere">'+body+'</div></section>'
 }
