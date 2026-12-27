@@ -90,3 +90,11 @@ html{scroll-behavior:smooth}body{margin:0}
 .jb-visit-guide .jb-local-links{margin-top:18px}
 .jb-visit-guide .jb-inline-link{margin:0;max-width:100%;min-height:32px}
 .jb-visit-guide .jb-inline-link svg{flex-shrink:0}
+
+.jb-hero-contact{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;margin-top:12px}
+.jb-hero-contact a,.jb-public a.jb-visit-rate{color:var(--jb-burgundy);font-weight:600;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.jb-hero-contact a{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:14px}
+.jb-hero .jb-hero-actions .jb-inline-link{min-height:44px;font-size:14px}
+.jb-booking-intro .jb-hero-contact{justify-content:center}
+.jb-visit-choice-grid .jb-visit-rate{font-size:.92rem;line-height:1.55}
+@media(max-width:480px){.jb-hero-contact{gap:0 14px}.jb-hero-contact a,.jb-hero .jb-hero-actions .jb-inline-link{font-size:13px}.jb-hero .jb-hero-actions{gap:4px 14px}}

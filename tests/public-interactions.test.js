@@ -562,3 +562,17 @@ test('superseded reads and unmounted pages abort requests, ignore late data and 
   await fixture.act(() => { config.resolve(json(baseConfig)); third.resolve(json(appointment('CHARLIE'))); });
   assert.equal(fixture.document.getElementById('root').childNodes.length, 0);
 });
+
+test('home visit prices use current services and do not guess when several prices apply', async t => {
+  const followUp = { ...service, id: 'later', firstVisit: false, durationMinutes: 32, priceCents: 3015 };
+  const fixture = await mount(t, { path: '/', config: { ...baseConfig, services: [service, followUp, { ...followUp, id: 'other', priceCents: 2500 }] } });
+  const doc = fixture.document;
+  for (const path of ['/tarieven/', '/contact/', '/afspraak/']) {
+    assert.ok(doc.querySelector('.jb-hero a[href="' + path + '"]'));
+  }
+  const rates = [...doc.querySelectorAll('.jb-visit-choice-grid .jb-visit-rate')];
+  assert.equal(rates.length, 2);
+  assert.match(rates[0].textContent, /45 min\..*40/);
+  assert.equal(rates[1].textContent, 'Bekijk de tarieven en behandeltijd');
+  assert.ok(rates.every(a => a.getAttribute('href') === '/tarieven/'));
+});

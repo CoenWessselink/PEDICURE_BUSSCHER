@@ -306,3 +306,25 @@ test('static visitor guides keep practical links in the main content, and the ma
     if (path === '/contact') assert.ok(hrefs(main).includes(practiceMap()));
   }
 });
+
+test('Borne visit pages link prices, directions and booking from the content itself', async () => {
+  const local = ['/', '/tarieven', '/contact', '/afspraak', '/over-joanne', '/eerste-afspraak'];
+  for (const path of local) {
+    const html = await readPage(path);
+    const main = elements(html, 'main')[0].content;
+    for (const to of ['/tarieven', '/contact']) {
+      if (path !== to) assert.ok(hrefs(main).includes(canonicalPath(to)), path + ' links to ' + to);
+    }
+    const graph = JSON.parse(jsonScripts(html)[0].content)['@graph'];
+    const practice = graph.find(node => node['@type'] === 'HealthAndBeautyBusiness');
+    assert.equal(practice.contactPoint.telephone, practice.telephone);
+    assert.equal(practice.contactPoint.url, canonicalUrl('/contact'));
+    assert.equal(practice.potentialAction.target, canonicalUrl('/afspraak'));
+    assert.equal(practice.address.addressLocality, PUBLIC_PRACTICE.city);
+    assert.ok(pageSeo(path).description.length <= 160);
+  }
+  const sitemap = await readOutput('sitemap.xml');
+  const dated = elements(sitemap, 'url').filter(node => node.content.includes('<lastmod>'));
+  assert.ok(dated.length && dated.length < publicPaths.length);
+  assert.ok(dated.every(node => /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/.test(node.content)));
+});
