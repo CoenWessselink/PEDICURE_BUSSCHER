@@ -16,10 +16,10 @@ export const SOCIAL_IMAGE_ALT = 'Joanne Busscher Pedicure in Borne';
 
 // [search title, description, visible main heading, introductory paragraph]
 export const PAGE_META = {
-  '/': ['Pedicure Borne | Tarieven en afspraak bij Joanne Busscher', 'Pedicure aan de Veldovenweg 17 in Borne. Bekijk de prijzen en behandeltijd voor uw eerste bezoek of vervolgafspraak en plan uw afspraak online.', 'Pedicure in Borne. Met aandacht voor uw voeten.', 'Bij Joanne Busscher aan de Veldovenweg 17 in Borne kunt u terecht voor reguliere voetverzorging. Komt u voor het eerst? Kies dan een behandeling met intake.'],
+  '/': ['Pedicure Borne | Tarieven en afspraak bij Joanne Busscher', 'Pedicure aan de Veldovenweg 17 in Borne. Bekijk de prijzen en behandeltijd voor uw eerste bezoek of vervolgafspraak en plan uw afspraak online.', 'Pedicure in Borne. Met aandacht voor uw voeten.', 'Welkom in de pedicurepraktijk van Joanne Busscher aan de Veldovenweg 17 in Borne. U kunt hier op afspraak terecht voor reguliere voetverzorging. Kies bij uw eerste bezoek een behandeling met intake.'],
   '/behandelingen': ['Pedicurebehandelingen in Borne | Joanne Busscher', 'Bekijk de pedicurebehandelingen van Joanne Busscher in Borne: een eerste bezoek met intake, vervolgbehandeling en gerichte voetverzorging in overleg.', 'Pedicurebehandelingen in Borne', 'Kies voor reguliere voetverzorging in Borne: een eerste pedicurebehandeling met intake, een vervolgbehandeling of een deelbehandeling in overleg. Bekijk hieronder de actuele mogelijkheden en bespreek uw wensen met Joanne.'],
   '/eerste-afspraak': ['Eerste pedicureafspraak in Borne | Joanne Busscher', 'Voor het eerst naar Joanne Busscher Pedicure in Borne? Lees hoe uw eerste afspraak met intake verloopt en hoe u zich op uw bezoek voorbereidt.', 'Uw eerste pedicureafspraak bij Joanne', 'Tijdens uw eerste afspraak in Borne is er extra tijd voor kennismaking en het bespreken van uw wensen. Kies bij het boeken de eerste behandeling met intake.'],
-  '/tarieven': ['Tarieven pedicure in Borne | Prijs en duur per behandeling', 'Wat kost een pedicure bij Joanne Busscher in Borne? Vergelijk de prijs en duur van een intake en een vervolgbehandeling. Vraag naar een deelbehandeling.', 'Pedicure in Borne: tarieven en behandeltijd', 'Komt u voor het eerst bij Joanne? Kies de prijs voor een eerste afspraak met intake. Bent u al eerder geweest, bekijk dan de vervolgbehandeling.'],
+  '/tarieven': ['Tarieven pedicure in Borne | Prijs en duur per behandeling', 'Vergelijk de tarieven voor een eerste bezoek en een vervolgbehandeling bij Joanne Busscher Pedicure in Borne. Bereken ook uw tijd inclusief de reis.', 'Pedicure in Borne: tarieven en behandeltijd', 'Komt u voor het eerst bij Joanne? Kies de prijs voor een eerste afspraak met intake. Bent u al eerder geweest, bekijk dan de vervolgbehandeling.'],
   '/over-joanne': ['Over Joanne Busscher | Pedicure in Borne', 'Maak kennis met Joanne Busscher, pedicure in Borne. Persoonlijke aandacht, zorgvuldige voetverzorging en praktische uitleg voor thuis.', 'Joanne Busscher, uw pedicure in Borne', 'Persoonlijk contact en aandacht voor uw voeten staan centraal. Tijdens uw afspraak is er ruimte voor uw wensen, vragen en praktische uitleg voor thuis.'],
   '/contact': ['Contact en route | Joanne Busscher Pedicure in Borne', 'Veldovenweg 17, 7621 GR Borne. Bel 06-54331250, stuur Joanne een WhatsApp-bericht of plan uw route naar de pedicurepraktijk. Bezoek op afspraak.', 'Contact en route naar de praktijk in Borne', 'U bent op afspraak welkom aan de Veldovenweg 17, 7621 GR Borne. Wilt u eerst iets vragen of uw afspraak bespreken? Bel Joanne of stuur een bericht.'],
   [LOCAL_PAGE_PATH]: ['Pedicure Twente: Borne en omgeving | Joanne Busscher', 'Reguliere pedicure in Twente, gevestigd in Borne. Ook welkom vanuit Almelo, Hengelo, Hertme, Zenderen en Delden. Bekijk behandelingen, tarieven en route.', 'Pedicure in Twente: Borne en omgeving', 'Zoekt u een pedicure in Twente? Joanne Busscher biedt reguliere pedicure en persoonlijke voetverzorging aan de Veldovenweg 17 in Borne. Ook vanuit Almelo, Hengelo, Hertme, Zenderen en Delden kunt u een afspraak maken op deze locatie.'],
@@ -77,7 +77,7 @@ export const VISIT_GUIDES = {
       'Reist u vanaf een andere plek? Open de kaart bij het praktijkadres en kies daar uw vertrekpunt.',
       'Kies de dag van uw afspraak en stel de aankomsttijd in. Zo ziet u ook de overstappen en de looproute vanaf de halte als u met het openbaar vervoer reist.',
     ],
-    links: [['/tarieven', 'Prijzen en behandeltijd'], ...Object.entries(REGIONAL_GUIDES).map(([path, guide]) => [path, guide.linkLabel]), [LOCAL_PAGE_PATH, 'Borne en omgeving']],
+    links: [['/tarieven', 'Tarieven en reistijd berekenen'], ...Object.entries(REGIONAL_GUIDES).map(([path, guide]) => [path, guide.linkLabel]), [LOCAL_PAGE_PATH, 'Borne en omgeving']],
   },
   '/eerste-afspraak': {
     heading: 'Wanneer staat uw afspraak vast?',
@@ -91,7 +91,7 @@ export const VISIT_GUIDES = {
     heading: 'Welke prijs en tijd gelden voor uw bezoek?',
     paragraphs: [
       'Komt u voor het eerst bij Joanne, ook als u al bij een andere pedicure bent geweest? Kijk dan bij de eerste afspraak met intake. De tijd voor de kennismaking is daarin meegenomen. Bent u al eerder bij Joanne geweest, kijk dan bij de vervolgbehandeling.',
-      'Wilt u alleen een deelbehandeling? Vraag Joanne vooraf welke verzorging mogelijk is, hoeveel tijd u hiervoor moet reserveren en welk bedrag daarbij hoort. Zo kunt u de behandeling en uw reis naar Borne samen plannen.',
+      'Wilt u alleen een deelbehandeling? Vraag Joanne vooraf welke verzorging mogelijk is, hoeveel tijd u hiervoor moet reserveren en welk bedrag daarbij hoort. Reist u bijvoorbeeld 15 minuten heen en 15 minuten terug? Tel dan 30 minuten op bij de behandeltijd in het overzicht.',
     ],
     links: [['/eerste-afspraak', 'Wat houdt de intake in?'], ['/behandelingen', 'Vergelijk de behandelingen'], ['/contact', 'Vraag naar een deelbehandeling']],
   },

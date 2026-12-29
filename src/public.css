@@ -98,3 +98,10 @@ html{scroll-behavior:smooth}body{margin:0}
 .jb-booking-intro .jb-hero-contact{justify-content:center}
 .jb-visit-choice-grid .jb-visit-rate{font-size:.92rem;line-height:1.55}
 @media(max-width:480px){.jb-hero-contact{gap:0 14px}.jb-hero-contact a,.jb-hero .jb-hero-actions .jb-inline-link{font-size:13px}.jb-hero .jb-hero-actions{gap:4px 14px}}
+
+.jb-travel-time{margin-block:2rem;overflow-wrap:anywhere}
+.jb-travel-fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:1rem;margin-block:1.25rem}
+.jb-travel-fields label{display:grid;align-content:start;min-width:0;gap:.45rem;font-weight:600}
+.jb-travel-fields :is(input,select){min-width:0;width:100%;box-sizing:border-box;font:inherit;font-weight:400;font-size:1rem;padding:.8rem;border:1px solid currentColor;border-radius:.55rem;color:inherit;background:white}
+.jb-travel-time output{display:block;line-height:1.55;border-left:3px solid currentColor;padding-left:.8rem;margin-block:1rem}
+@media(max-width:680px){.jb-travel-fields{grid-template-columns:minmax(0,1fr)}}

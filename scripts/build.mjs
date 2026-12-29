@@ -48,7 +48,7 @@ const detail = {
 // Local information is shared with the visible React pages. Do not copy prices
 // or invent practice hours here: those are managed in the live administration.
 const localIntroduction = `<section class="jp-section"><h2>${esc(LOCAL_COPY.homeHeading)}</h2><p>${esc(LOCAL_COPY.homeIntro)}</p><p><a href="${canonicalPath(LOCAL_PAGE_PATH)}">Pedicure in Twente en Borne</a> · ${Object.entries(REGIONAL_GUIDES).map(([path,guide])=>`<a href="${canonicalPath(path)}">${esc(guide.linkLabel)}</a>`).join(' · ')}.</p></section>`;
-detail['/'] += `<section class="jp-section"><h2>Welke afspraak past bij u?</h2><div class="jp-cards"><section><h3>Ik kom voor het eerst</h3><p>Een persoonlijke kennismaking en reguliere voetverzorging, met tijd voor uw wensen. Bekijk de actuele duur en prijs vooraf.</p><a href="/afspraak?bezoek=eerste">Plan uw eerste bezoek</a></section><section><h3>Ik ben al klant</h3><p>Kies een vervolgbehandeling en bekijk welke momenten beschikbaar zijn. U hoeft geen account aan te maken.</p><a href="/afspraak?bezoek=vervolg">Plan uw vervolgafspraak</a></section></div><p>Twijfelt u over uw behandeling? <a href="/contact/">Neem persoonlijk contact op met Joanne.</a></p></section>`;
+detail['/'] += `<section class="jp-section"><h2>Welke afspraak past bij u?</h2><div class="jp-cards"><section><h3>Ik kom voor het eerst</h3><p>Een persoonlijke kennismaking en reguliere voetverzorging, met tijd voor uw wensen. Bekijk de actuele duur en prijs vooraf.</p><a href="/afspraak?bezoek=eerste">Plan uw eerste bezoek</a></section><section><h3>Ik ben al klant</h3><p>Kies een vervolgbehandeling en bekijk welke momenten beschikbaar zijn. U hoeft geen account aan te maken.</p><a href="/afspraak?bezoek=vervolg">Plan uw vervolgafspraak</a></section></div><p>Alleen uw nagels laten verzorgen? <a href="/contact/">Overleg met Joanne over een deelbehandeling.</a> U kunt ook de <a href="/tarieven/">prijs bekijken en uw reistijd meetellen.</a></p></section>`;
 detail['/'] += localIntroduction;
 for (const [path, guide] of Object.entries(VISIT_GUIDES)) {
   const text = guide.paragraphs.map(p => `<p>${esc(p)}</p>`).join('');
@@ -142,7 +142,7 @@ for(const path of outputPaths){
 const indexedRoutes=Object.keys(routes).filter(p=>!privateRoutes.includes(p));
 // Editorial dates only. Rebuilding the application must not redate unchanged content.
 const lastEdited = new Map(['/', '/tarieven', '/contact', '/afspraak', '/over-joanne', '/eerste-afspraak']
-  .map(path => [path, '2026-12-27']));
+  .map(path => [path, ['/', '/tarieven', '/contact'].includes(path) ? '2026-12-29' : '2026-12-27']));
 await writeFile('dist/sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexedRoutes.map(p=>`  <url><loc>${publicUrl(p)}</loc>${lastEdited.has(p) ? `<lastmod>${lastEdited.get(p)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
 // Noindex entry pages remain crawlable so crawlers can see the directive.
 // Authentication, not robots rules, protects the underlying private records.
