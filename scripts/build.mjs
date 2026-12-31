@@ -4,7 +4,7 @@ import { build as bundle } from 'esbuild';
 import { readdir,readFile,writeFile,mkdir,cp } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { SITE_ORIGIN, PUBLIC_PRACTICE, PAGE_META, PRIVATE_PATHS, LOCAL_PAGE_PATH, LOCAL_COPY, LOCAL_FAQ, CARE_PAGE_PATH, CARE_SECTIONS, CARE_FAQ, CARE_TEASER, REGIONAL_GUIDES, VISIT_GUIDES, practiceMap, REGION_HEADING, REGION_INTRO, regionalRoute, SOCIAL_IMAGE, SOCIAL_IMAGE_ALT, canonicalPath, canonicalUrl, pageSeo, structuredDataJson } from '../src/seo.js';
+import { SITE_ORIGIN, PUBLIC_PRACTICE, PAGE_META, PRIVATE_PATHS, LOCAL_PAGE_PATH, LOCAL_COPY, LOCAL_FAQ, CARE_PAGE_PATH, CARE_SECTIONS, CARE_FAQ, CARE_TEASER, REGIONAL_GUIDES, VISIT_GUIDES, practiceMap, REGION_HEADING, REGION_INTRO, regionalRoute, guideRoutes, VILLAGE_ROUTES, SOCIAL_IMAGE, SOCIAL_IMAGE_ALT, canonicalPath, canonicalUrl, pageSeo, structuredDataJson } from '../src/seo.js';
 await build();
 await cp('assets','dist/assets',{recursive:true});
 let sha=process.env.CF_PAGES_COMMIT_SHA||process.env.BUILD_SHA;
@@ -57,9 +57,20 @@ for (const [path, guide] of Object.entries(VISIT_GUIDES)) {
 }
 detail[LOCAL_PAGE_PATH] = `<section class="jp-section"><h2>${esc(LOCAL_COPY.visitHeading)}</h2><p>${esc(LOCAL_COPY.visitText)}</p><p><a href="/behandelingen/">Bekijk de behandelingen</a> · <a href="/tarieven/">Bekijk de actuele tarieven</a> · <a href="/eerste-afspraak/">Bereid uw eerste bezoek voor</a></p></section><section class="jp-section"><h2>${esc(LOCAL_COPY.locationHeading)}</h2><p>${esc(LOCAL_COPY.locationText)}</p>${contact}<p><a href="${esc(practiceMap())}">Plan uw route naar de praktijk</a> · <a href="/contact/">Alle contactgegevens</a></p>${bookingLink}</section><section class="jp-section"><h2>Veelgestelde vragen over uw bezoek</h2>${LOCAL_FAQ.map(([q,a])=>`<section><h3>${esc(q)}</h3><p>${esc(a)}</p></section>`).join('')}</section>`;
 const regionalLinks = `<section class="jp-section"><h2>${esc(REGION_HEADING)}</h2><p>${esc(REGION_INTRO)}</p>${Object.entries(REGIONAL_GUIDES).map(([path,guide])=>`<section><h3><a href="${canonicalPath(path)}">${esc(guide.linkLabel)}</a></h3><p>${esc(guide.summary)}</p></section>`).join('')}</section>`;
-detail[LOCAL_PAGE_PATH] += regionalLinks;
+detail[LOCAL_PAGE_PATH] += regionalLinks + VILLAGE_ROUTES.map(({ heading, text, places, mode }) =>
+  `<section class="jp-section"><h3>${esc(heading)}</h3><p>${esc(text)}</p><p>${places.map(place =>
+    `<a href="${esc(regionalRoute(place,mode))}">Vanuit ${esc(place)}</a>`).join(' · ')}</p></section>`
+).join('');
 for (const [path,guide] of Object.entries(REGIONAL_GUIDES)) {
-  detail[path] = guide.sections.map(({title,paragraphs,links,route})=>`<section class="jp-section"><h2>${esc(title)}</h2>${paragraphs.map(p=>`<p>${esc(p)}</p>`).join('')}${route?`<p><a href="${esc(regionalRoute(guide.city,'driving'))}">Route per auto</a> · <a href="${esc(regionalRoute(guide.city,'transit'))}">Route met openbaar vervoer</a></p>`:''}${links?`<p>${links.map(([href,label])=>`<a href="${canonicalPath(href)}">${esc(label)}</a>`).join(' · ')}</p>`:''}</section>`).join('') + `<section class="jp-section"><h2>Praktische vragen over uw bezoek vanuit ${esc(guide.city.split(',')[0])}</h2>${guide.faq.map(([q,a])=>`<section><h3>${esc(q)}</h3><p>${esc(a)}</p></section>`).join('')}</section><section class="jp-section">${contact}${bookingLink}<p><a href="${canonicalPath(LOCAL_PAGE_PATH)}">Pedicure in Twente: Borne en omgeving</a></p></section>`;
+  const routeLinks = guideRoutes(guide).map(({href, label}) =>
+    `<a href="${esc(href)}">${esc(label)}</a>`).join(' · ');
+  detail[path] = guide.sections.map(({title, paragraphs, links, route}) =>
+    `<section class="jp-section"><h2>${esc(title)}</h2>${paragraphs.map(p => `<p>${esc(p)}</p>`).join('')}
+    ${route ? `<p>${routeLinks}</p>` : ''}
+    ${links ? `<p>${links.map(([href, label]) => `<a href="${canonicalPath(href)}">${esc(label)}</a>`).join(' · ')}</p>` : ''}</section>`
+  ).join('') + `<section class="jp-section"><h2>Uw bezoek vanuit ${esc(guide.city.split(',')[0])}</h2>
+    ${guide.faq.map(([q,a]) => `<section><h3>${esc(q)}</h3><p>${esc(a)}</p></section>`).join('')}</section>
+    <section class="jp-section">${contact}${bookingLink}<p><a href="${canonicalPath(LOCAL_PAGE_PATH)}">Andere vertrekplaats in Twente</a></p></section>`;
 }
 const careTeaser = `<section class="jp-section"><h2>${esc(CARE_TEASER.heading)}</h2><p>${esc(CARE_TEASER.text)}</p><p><a href="${canonicalPath(CARE_PAGE_PATH)}">${esc(CARE_TEASER.label)}</a></p></section>`;
 for (const path of ['/', '/behandelingen', LOCAL_PAGE_PATH]) detail[path] += careTeaser;
@@ -143,6 +154,9 @@ const indexedRoutes=Object.keys(routes).filter(p=>!privateRoutes.includes(p));
 // Editorial dates only. Rebuilding the application must not redate unchanged content.
 const lastEdited = new Map(['/', '/tarieven', '/contact', '/afspraak', '/over-joanne', '/eerste-afspraak']
   .map(path => [path, ['/', '/tarieven', '/contact'].includes(path) ? '2026-12-29' : '2026-12-27']));
+for (const path of ['/', '/contact', LOCAL_PAGE_PATH, ...Object.keys(REGIONAL_GUIDES)]) {
+  lastEdited.set(path, '2026-12-31');
+}
 await writeFile('dist/sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexedRoutes.map(p=>`  <url><loc>${publicUrl(p)}</loc>${lastEdited.has(p) ? `<lastmod>${lastEdited.get(p)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
 // Noindex entry pages remain crawlable so crawlers can see the directive.
 // Authentication, not robots rules, protects the underlying private records.
