@@ -132,7 +132,7 @@ test('real regional guides retain city-specific copy, route links and the only B
       assert.ok(visible.includes(title));
       for (const p of paragraphs) assert.ok(visible.includes(p));
     }
-    for (const mode of ['driving','transit']) assert.ok(hrefs(html).includes(regionalRoute(guide.city,mode)));
+    for (const mode of ['driving','transit','bicycling']) assert.ok(hrefs(html).includes(regionalRoute(guide.city,mode)));
     assert.ok(visible.includes('Veldovenweg 17'));
     assert.ok(visible.includes('7621 GR Borne'));
   }

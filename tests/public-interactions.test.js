@@ -576,3 +576,28 @@ test('home visit prices use current services and do not guess when several price
   assert.equal(rates[1].textContent, 'Bekijk de tarieven en behandeltijd');
   assert.ok(rates.every(a => a.getAttribute('href') === '/tarieven/'));
 });
+
+test('city visit page updates prices and travel options when bookable services change', async t => {
+  const followUp = { ...service, id: 'later', firstVisit: false, durationMinutes: 32, priceCents: 3015 };
+  const reviewed = { ...followUp, id: 'manual', needsReview: true, name: 'Manual service' };
+  const fixture = await mount(t, { path: '/pedicure-nabij-delden/', config: { ...baseConfig, services: [service, followUp, reviewed] } });
+  const doc = fixture.document;
+  const prices = () => doc.querySelectorAll('.jb-regional-prices a');
+  const choices = () => doc.querySelectorAll('.jb-travel-time option');
+  assert.equal(prices().length, 2);
+  assert.match(prices()[1].textContent, /32 min\..*30,15/);
+  assert.equal(choices().length, 3, 'placeholder and two bookable services');
+  assert.ok(!fixture.text().includes('Manual service'));
+  fixture.config.services[0].durationMinutes = 55;
+  fixture.config.services[1].active = false;
+  await fixture.focus();
+  assert.equal(prices().length, 1);
+  assert.match(prices()[0].textContent, /55 min\./);
+  assert.equal(choices().length, 2);
+  fixture.config.services = [];
+  await fixture.focus();
+  assert.equal(prices().length, 0);
+  assert.equal(choices().length, 0);
+  assert.ok(doc.querySelector('main a[href="/tarieven/"]'));
+  assert.ok(doc.querySelector('main a[href*="travelmode=bicycling"]'));
+});

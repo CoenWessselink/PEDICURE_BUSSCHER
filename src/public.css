@@ -105,3 +105,29 @@ html{scroll-behavior:smooth}body{margin:0}
 .jb-travel-fields :is(input,select){min-width:0;width:100%;box-sizing:border-box;font:inherit;font-weight:400;font-size:1rem;padding:.8rem;border:1px solid currentColor;border-radius:.55rem;color:inherit;background:white}
 .jb-travel-time output{display:block;line-height:1.55;border-left:3px solid currentColor;padding-left:.8rem;margin-block:1rem}
 @media(max-width:680px){.jb-travel-fields{grid-template-columns:minmax(0,1fr)}}
+
+/* Routes to Borne, using the existing practice colours and typography. */
+.jb-region-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px}
+.jb-region-list a{display:block;border:1px solid var(--jb-line);border-radius:8px;padding:18px;background:var(--jb-cream)}
+.jb-region-list strong{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--jb-burgundy);font-size:15px}
+.jb-region-list span{display:block;margin-top:8px;color:var(--jb-muted);font-size:14px;line-height:1.55}
+.jb-region-list a:hover,.jb-routes a:hover{background:var(--jb-rose);border-color:var(--jb-burgundy)}
+.jb-village{margin-top:30px}
+.jb-region .jb-village h3{margin-bottom:8px}
+.jb-region .jb-village p{margin-bottom:0}
+.jb-village .jb-local-links{margin-top:6px}
+.jb-regional-prices:not(:empty){display:flex;flex-wrap:wrap;gap:6px 22px;padding-bottom:22px;border-bottom:1px solid var(--jb-line);margin-bottom:30px;font-size:14px}
+.jb-regional-prices a{display:flex;align-items:center;min-height:40px}
+.jb-region.jb-detail-grid{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+.jb-region .jb-inline-link,.jb-routes a{font-size:14px;min-height:44px;min-width:0;max-width:100%}
+.jb-region svg{flex-shrink:0}
+.jb-routes{display:flex;flex-wrap:wrap;gap:10px}
+.jb-routes a{display:inline-flex;align-items:center;gap:8px;font-weight:600;background:var(--jb-cream);border-radius:8px;border:1px solid var(--jb-line);padding:10px 14px;color:var(--jb-burgundy)}
+.jb-region .jb-travel-fields{grid-template-columns:minmax(0,1fr)}
+@media(max-width:850px){.jb-region.jb-detail-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+  .jb-routes a{padding:10px;flex:auto;justify-content:center}
+  .jb-region .jb-local-links{gap:4px 16px}
+  .jb-region .jb-travel-time{padding:18px}
+  .jb-region .jb-editorial p,.jb-region .jb-travel-time p{font-size:15px;line-height:1.7}
+}

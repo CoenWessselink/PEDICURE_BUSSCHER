@@ -270,7 +270,7 @@ test('regional destination guides expose useful travel and booking links without
       for (const paragraph of paragraphs) assert.ok(body.includes(paragraph), paragraph);
       for (const [url] of links || []) assert.ok(hrefs(html).includes(canonicalPath(url)), url);
     }
-    for (const mode of ['driving', 'transit']) assert.ok(hrefs(html).includes(regionalRoute(guide.city, mode)));
+    for (const mode of ['driving', 'transit', 'bicycling']) assert.ok(hrefs(html).includes(regionalRoute(guide.city, mode)));
     assert.ok(hrefs(html).includes(canonicalPath(LOCAL_PAGE_PATH)));
     const businesses = JSON.parse(jsonScripts(html)[0].content)['@graph'].filter(item=>item['@type']==='HealthAndBeautyBusiness');
     assert.equal(businesses.length,1);
@@ -280,7 +280,8 @@ test('regional destination guides expose useful travel and booking links without
 });
 
 test('regional descriptions are concise and name the actual destination in Borne', async () => {
-  for (const [path, city] of [['/pedicure-nabij-almelo', 'Almelo'], ['/pedicure-nabij-hengelo', 'Hengelo']]) {
+  for (const [path, guide] of Object.entries(REGIONAL_GUIDES)) {
+    const city = guide.city.split(',')[0];
     const summary = meta(await readPage(path), 'name', 'description');
     assert.ok(summary.length <= 160);
     assert.ok(summary.includes(city) && summary.includes('Borne'));
@@ -327,4 +328,34 @@ test('Borne visit pages link prices, directions and booking from the content its
   const dated = elements(sitemap, 'url').filter(node => node.content.includes('<lastmod>'));
   assert.ok(dated.length && dated.length < publicPaths.length);
   assert.ok(dated.every(node => /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/.test(node.content)));
+});
+
+test('all six origin pages have unique copy, valid routes and a single service in Borne', async () => {
+  const { guideRoutes, VILLAGE_ROUTES } = await import('../src/seo.js');
+  const pages = ['hengelo','almelo','delden','oldenzaal','enschede','wierden'].map(city => '/pedicure-nabij-' + city);
+  const guides = pages.map(path => REGIONAL_GUIDES[path]);
+  for (const index of [0,1,2,3]) assert.equal(new Set(guides.map(g => g.meta[index])).size, pages.length);
+  const home = elements(await readPage('/'), 'main')[0].content;
+  const region = elements(await readPage(LOCAL_PAGE_PATH), 'main')[0].content;
+  for (const path of pages) {
+    const guide = REGIONAL_GUIDES[path];
+    const main = elements(await readPage(path), 'main')[0].content;
+    for (const page of [home, region]) assert.ok(hrefs(page).includes(canonicalPath(path)), path);
+    const routes = guideRoutes(guide);
+    assert.equal(new Set(routes.map(r => r.href)).size, 4);
+    for (const { href } of routes) {
+      assert.ok(hrefs(main).includes(href), href);
+      const url = new URL(href);
+      assert.equal(url.searchParams.get('destination'), 'Veldovenweg 17, 7621 GR Borne, Nederland');
+      assert.ok(url.searchParams.get('origin').includes(guide.city.split(',')[0]), path);
+    }
+    for (const pair of guide.faq) for (const phrase of pair) assert.ok(textContent(main).includes(phrase));
+    const service = structuredData(path)['@graph'].find(item => item['@type'] === 'Service');
+    assert.equal(service.availableChannel.serviceLocation['@id'], SITE_ORIGIN + '/#business');
+    assert.ok(hrefs(main).includes('/tarieven/'));
+    assert.ok(hrefs(main).some(link => link.startsWith('/afspraak/')));
+  }
+  for (const { places, mode } of VILLAGE_ROUTES) {
+    for (const place of places) assert.ok(hrefs(region).includes(regionalRoute(place,mode)), place);
+  }
 });
