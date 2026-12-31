@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import {
   DEFAULT_SETTINGS, addDays, amsterdamParts, availableIntervals, calculateInvoiceLines,
-  calculateSlots, closureMatches, csvCell, handleDomain, localInstant,
+  calculateSlots, closureMatches, csvCell, ensureSeed, handleDomain, localInstant,
   mergeIntervals, subtractIntervals, validateService, validateSettings
 } from '../server/domain.js';
 
@@ -359,4 +359,50 @@ test('appointment import rejects missing original duration or price without subs
   assert.equal(invalid.status, 400); assert.equal(invalid.data.errors.length, 2);
   assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM appointments').get().n, 0);
   assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM clients').get().n, 0);
+});
+
+test('a new worker serving an existing practice can load prices without writes', async () => {
+  const { env, services } = await practice();
+  const DB = Object.create(env.DB);
+  const inactive = { ...services[1], active: false, priceCents: 3399 };
+  DB.sqlite.prepare('UPDATE services SET data_json=? WHERE id=?').run(JSON.stringify(inactive), inactive.id);
+  let writes = 0;
+  DB.batch = async () => { writes++; throw new Error('unexpected write'); };
+  const config = await api({ DB }, '/api/public/config', 'GET', undefined, false);
+  assert.equal(writes, 0);
+  assert.equal(config.status, 200);
+  assert.equal(config.data.bookingEnabled, true);
+  assert.ok(!config.data.services.some(s => s.id === inactive.id));
+  assert.equal(config.data.services.length, services.length - 1);
+});
+
+test('one interrupted startup cannot poison a concurrent request for prices', async () => {
+  const DB = new LocalD1();
+  const write = DB.batch.bind(DB);
+  let attempts = 0;
+  DB.batch = async statements => {
+    if (++attempts === 1) throw new Error('interrupted');
+    return write(statements);
+  };
+  const [first, second] = await Promise.allSettled([ensureSeed({ DB }), ensureSeed({ DB })]);
+  assert.equal(first.status, 'rejected');
+  assert.match(first.reason.message, /interrupted/);
+  assert.equal(second.status, 'fulfilled');
+  await ensureSeed({ DB });
+  assert.equal(attempts, 2);
+  assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM services').get().n, 3);
+});
+
+test('cold start restores only missing defaults and preserves edited prices', async () => {
+  const { env, services } = await practice();
+  const DB = Object.create(env.DB);
+  const modified = { ...services[0], priceCents: 5678 };
+  DB.sqlite.prepare('UPDATE services SET data_json=? WHERE id=?').run(JSON.stringify(modified), modified.id);
+  DB.sqlite.prepare('DELETE FROM services WHERE id=?').run(services[1].id);
+  await ensureSeed({ DB });
+  const result = await api({ DB }, '/api/public/config', 'GET', undefined, false);
+  assert.equal(result.status, 200);
+  assert.equal(result.data.services.length, 3);
+  assert.equal(result.data.services.find(s => s.id === modified.id).priceCents, 5678);
+  assert.equal(result.data.bookingEnabled, true);
 });
