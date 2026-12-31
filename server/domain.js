@@ -5,7 +5,8 @@ const ACTIVE = new Set(['scheduled', 'arrived', 'completed']);
 const STATUSES = new Set([...ACTIVE, 'cancelled', 'no_show']);
 const DAY_MS = 86400000;
 const MAX_ROWS = 200;
-const seeds = new WeakMap();
+// Keep only successful initialization. D1 work belongs to the calling request.
+const initialized = new WeakSet();
 const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 
 export class DomainError extends Error {
@@ -157,15 +158,20 @@ const DEFAULT_SERVICES = [
 ];
 export async function ensureSeed(env) {
   if (!env.DB) fail('De praktijkdatabase is nog niet aangesloten.', 503, 'DATABASE_UNAVAILABLE');
-  if (!seeds.has(env.DB)) {
+  if (initialized.has(env.DB)) return;
+  const ids = DEFAULT_SERVICES.map(service => service.id);
+  const ready = await one(env,
+    `SELECT 1 AS ready FROM practice_settings WHERE id=1
+      AND (SELECT COUNT(*) FROM services WHERE id IN (${ids.map(() => '?').join(',')})) = ?`,
+    ...ids, ids.length);
+  if (!ready) {
     const now = timestamp();
-    const promise = env.DB.batch([
+    await env.DB.batch([
       stmt(env, 'INSERT OR IGNORE INTO practice_settings(id,data_json,updated_at) VALUES(1,?,?)', JSON.stringify(DEFAULT_SETTINGS), now),
       ...DEFAULT_SERVICES.map(service => stmt(env, 'INSERT OR IGNORE INTO services(id,data_json,created_at,updated_at) VALUES(?,?,?,?)', service.id, JSON.stringify(service), now, now))
-    ]).catch(error => { seeds.delete(env.DB); throw error; });
-    seeds.set(env.DB, promise);
+    ]);
   }
-  await seeds.get(env.DB);
+  initialized.add(env.DB);
 }
 async function settingsOf(env) {
   const row = await one(env, 'SELECT data_json,revision FROM practice_settings WHERE id=1');
