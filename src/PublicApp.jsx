@@ -2,12 +2,12 @@ import {choice} from './choice.mjs';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ArrowLeft, ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CalendarDays, Clock3, Phone, Mail, MapPin, Menu, X, Heart, Footprints, ShieldCheck, Sparkles, CircleAlert, LoaderCircle, Download, CalendarPlus, ListChecks, Car, Bike, TrainFront } from 'lucide-react';
 import { api, euros, today } from './api.js';
-import { PAGE_META, PUBLIC_PRACTICE, LOCAL_PAGE_PATH, LOCAL_COPY, LOCAL_FAQ, CARE_PAGE_PATH, CARE_SECTIONS, CARE_FAQ, CARE_TEASER, REGIONAL_GUIDES, VISIT_GUIDES, practiceMap, REGION_HEADING, REGION_INTRO, VILLAGE_ROUTES, regionalRoute, guideRoutes, canonicalPath, normalizePath, legacyPublicPath, applyPageMetadata } from './seo.js';
+import { PAGE_META, PUBLIC_PRACTICE, LOCAL_PAGE_PATH, LOCAL_COPY, LOCAL_FAQ, TWENTE_ROUTES, CARE_PAGE_PATH, CARE_SECTIONS, CARE_FAQ, CARE_TEASER, REGIONAL_GUIDES, VISIT_GUIDES, practiceMap, REGION_HEADING, REGION_INTRO, VILLAGE_ROUTES, regionalRoute, guideRoutes, canonicalPath, normalizePath, legacyPublicPath, applyPageMetadata } from './seo.js';
 import './public.css';
 
 const RouterContext = createContext(null);
 const PracticeContext = createContext(null);
-const NAV = [['/behandelingen', 'Behandelingen'], ['/eerste-afspraak', 'Eerste afspraak'], ['/tarieven', 'Tarieven'], ['/over-joanne', 'Over Joanne'], ['/contact', 'Contact']];
+const NAV = [['/behandelingen', 'Behandelingen'], ['/eerste-afspraak', 'Eerste afspraak'], ['/tarieven', 'Tarieven'], ['/over-joanne', 'Over Joanne'], [LOCAL_PAGE_PATH, 'Twente'], ['/contact', 'Contact']];
 
 function dateLabel(date, options = {}) {
   if (!date) return '';
@@ -93,7 +93,7 @@ function Footer() {
   return <footer className="jb-footer">
     <div className="jb-shell jb-footer-grid">
       <div className="jb-footer-intro"><Link to="/"><img src="/assets/logo-wide-full-620.webp" width="270" height="54" alt="Joanne Busscher Pedicure Borne" loading="lazy" /></Link><p>Persoonlijke aandacht.<br />Verzorgde voeten. Een prettig gevoel.</p></div>
-      <div><h2>De praktijk</h2>{NAV.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}<Link to={LOCAL_PAGE_PATH}>Pedicure in Borne en Twente</Link>{Object.entries(REGIONAL_GUIDES).map(([to, guide]) => <Link key={to} to={to}>Vanuit {guide.city.split(',')[0]}</Link>)}<Link to={CARE_PAGE_PATH}>Reguliere voetverzorging</Link></div>
+      <div><h2>De praktijk</h2>{NAV.map(([to, label]) => <Link key={to} to={to}>{to === LOCAL_PAGE_PATH ? 'Pedicure in Borne en Twente' : label}</Link>)}{Object.entries(REGIONAL_GUIDES).map(([to, guide]) => <Link key={to} to={to}>Vanuit {guide.city.split(',')[0]}</Link>)}<Link to={CARE_PAGE_PATH}>Reguliere voetverzorging</Link></div>
       <div><h2>Contact</h2><a href={phoneHref(practice.phone)}>{practice.phone}</a><a href={`mailto:${practice.email}`}>{practice.email}</a><p>{practice.address}<br />{practice.postalCode} {practice.city}</p><p className="jb-muted">Behandeling op afspraak.</p></div>
       <div className="jb-footer-action"><h2>Een moment voor uzelf</h2><p>Bekijk de behandelingen en neem contact op om uw bezoek te plannen.</p><ButtonLink /></div>
     </div>
@@ -195,12 +195,26 @@ function LocalPracticeCard({ compact = false }) {
 function LocalArea() {
   return <>
     <PageIntro eyebrow="Borne & omgeving" title={PAGE_META[LOCAL_PAGE_PATH][2]}>{LOCAL_COPY.regionIntro}</PageIntro>
-    <section className="jb-section jb-section-topless"><div className="jb-shell jb-detail-grid">
+    <section className="jb-section jb-section-topless"><div className="jb-shell jb-detail-grid jb-region">
       <article className="jb-editorial jb-local-editorial">
-        <section aria-labelledby="local-treatment"><h2 id="local-treatment">{LOCAL_COPY.visitHeading}</h2><p>{LOCAL_COPY.visitText}</p><div className="jb-local-links"><Link className="jb-inline-link" to="/behandelingen">Bekijk de behandelingen<ArrowRight size={16} aria-hidden="true" /></Link><Link className="jb-inline-link" to="/tarieven">Bekijk de tarieven<ArrowRight size={16} aria-hidden="true" /></Link></div></section>
-        <section aria-labelledby="local-first-visit"><h2 id="local-first-visit">Voor het eerst bij Joanne?</h2><p>Lees vooraf hoe uw eerste afspraak verloopt. Tijdens uw bezoek is er tijd om kennis te maken, uw wensen te bespreken en de behandeling door te nemen. Heeft u een vraag over de voorbereiding? Neem gerust contact op.</p><Link className="jb-inline-link" to="/eerste-afspraak">Zo gaat uw eerste bezoek<ArrowRight size={16} aria-hidden="true" /></Link></section>
+        <div className="jb-regional-prices"><VisitPrice first hideFallback /><VisitPrice first={false} hideFallback /></div>
+        <section aria-labelledby="local-location">
+          <h2 id="local-location">{LOCAL_COPY.locationHeading}</h2><p>{LOCAL_COPY.locationText}</p>
+          <RouteLinks label="Route naar de praktijk in Borne" routes={TWENTE_ROUTES} />
+        </section>
         <RegionalLinks />
-        <section aria-labelledby="local-location"><h2 id="local-location">{LOCAL_COPY.locationHeading}</h2><p>{LOCAL_COPY.locationText}</p><Link className="jb-inline-link" to="/contact">Contact en route<ArrowRight size={16} aria-hidden="true" /></Link></section>
+        <section><h2>De terugreis met het ov</h2><p>{LOCAL_COPY.timingText}</p></section>
+        <section aria-labelledby="local-treatment">
+          <h2 id="local-treatment">{LOCAL_COPY.visitHeading}</h2>
+          <p>{LOCAL_COPY.visitText}</p><p>{LOCAL_COPY.returnText}</p>
+          <div className="jb-local-links">
+            <Link className="jb-inline-link" to="/eerste-afspraak">Uw eerste bezoek<ArrowRight size={16} aria-hidden="true" /></Link>
+            <Link className="jb-inline-link" to="/behandelingen">Behandelingen<ArrowRight size={16} aria-hidden="true" /></Link>
+            <Link className="jb-inline-link" to="/tarieven">Alle tarieven<ArrowRight size={16} aria-hidden="true" /></Link>
+            <Link className="jb-inline-link" to="/contact">Overleg met Joanne<ArrowRight size={16} aria-hidden="true" /></Link>
+          </div>
+        </section>
+        <VisitTime regional />
       </article>
       <LocalPracticeCard />
     </div></section>
@@ -230,7 +244,18 @@ function RegionalLinks() {
   </section>;
 }
 
-const routeIcons = { driving: Car, bicycling: Bike, transit: TrainFront };
+const routeIcons = { driving: Car, bicycling: Bike, transit: TrainFront, walking: Footprints };
+function RouteLinks({ label, routes }) {
+  return <nav aria-label={label} className="jb-routes">
+    {routes.map(({ href, mode, label }) => {
+      const Icon = routeIcons[mode];
+      return <a key={href} href={href} target="_blank" rel="noreferrer">
+        <Icon size={18} aria-hidden="true" />{label}<ArrowUpRight size={15} aria-hidden="true" />
+      </a>;
+    })}
+  </nav>;
+}
+
 function RegionalVisit({ path }) {
   const guide = REGIONAL_GUIDES[path];
   const place = guide.city.split(',')[0];
@@ -241,14 +266,7 @@ function RegionalVisit({ path }) {
         {guide.sections.map(({ title, paragraphs, links, route }) =>
           <section key={title}>
             <h2>{title}</h2>{paragraphs.map(p => <p key={p}>{p}</p>)}
-            {route && <nav aria-label={`Route vanuit ${place}`} className="jb-routes">
-              {guideRoutes(guide).map(({ href, mode, label }) => {
-                const Icon = routeIcons[mode];
-                return <a key={href} href={href} target="_blank" rel="noreferrer">
-                  <Icon size={18} aria-hidden="true" />{label}<ArrowUpRight size={15} aria-hidden="true" />
-                </a>;
-              })}
-            </nav>}
+            {route && <RouteLinks label={`Route vanuit ${place}`} routes={guideRoutes(guide)} />}
             {links && <div className="jb-local-links">{links.map(([to, label]) =>
               <Link key={to} to={to} className="jb-inline-link">{label}<ArrowRight size={16} aria-hidden="true" /></Link>
             )}</div>}

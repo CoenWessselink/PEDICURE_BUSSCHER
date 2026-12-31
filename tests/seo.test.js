@@ -164,6 +164,28 @@ test('built navigation links use canonical slashes without dropping booking quer
   assert.ok(bookingQuerySeen, 'treatment/visit links keep their useful booking parameters');
 });
 
+test('Twente has one canonical page, two short redirects and a place in the main menu', async () => {
+  const target = canonicalPath(LOCAL_PAGE_PATH);
+  const rules = (await readOutput('_redirects')).trim().split(/\r?\n/);
+  for (const alias of ['/pedicure-twente', '/pedicure-twente/']) {
+    assert.ok(rules.includes(`${alias} ${target} 301`));
+  }
+  assert.ok(!(await readOutput('sitemap.xml')).includes('/pedicure-twente'));
+  for (const path of publicPaths) {
+    const nav = elements(await readPage(path), 'nav')[0].content;
+    assert.equal(hrefs(nav).filter(link => link === target).length, 1, path);
+    assert.ok(textContent(nav).includes('Twente'));
+  }
+  const main = elements(await readPage(LOCAL_PAGE_PATH), 'main')[0].content;
+  for (const mode of ['driving', 'bicycling', 'transit']) {
+    const link = regionalRoute(null, mode);
+    assert.ok(!new URL(link).searchParams.has('origin'));
+    assert.ok(hrefs(main).includes(link));
+  }
+  assert.ok(hrefs(main).includes(regionalRoute('Station Borne','walking')));
+  for (const copy of [LOCAL_COPY.visitText, LOCAL_COPY.returnText, LOCAL_COPY.timingText]) assert.ok(textContent(main).includes(copy));
+});
+
 test('local discovery content exists in initial HTML and refers to one real practice in Borne', async () => {
   const [home, regional] = await Promise.all([readPage('/'), readPage(LOCAL_PAGE_PATH)]);
   const homeText = textContent(elements(home, 'body')[0].content);

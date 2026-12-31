@@ -23,7 +23,7 @@ export const PAGE_META = {
   '/tarieven': ['Tarieven pedicure in Borne | Prijs en duur per behandeling', 'Vergelijk de tarieven voor een eerste bezoek en een vervolgbehandeling bij Joanne Busscher Pedicure in Borne. Bereken ook uw tijd inclusief de reis.', 'Pedicure in Borne: tarieven en behandeltijd', 'Komt u voor het eerst bij Joanne? Kies de prijs voor een eerste afspraak met intake. Bent u al eerder geweest, bekijk dan de vervolgbehandeling.'],
   '/over-joanne': ['Over Joanne Busscher | Pedicure in Borne', 'Maak kennis met Joanne Busscher, pedicure in Borne. Persoonlijke aandacht, zorgvuldige voetverzorging en praktische uitleg voor thuis.', 'Joanne Busscher, uw pedicure in Borne', 'Persoonlijk contact en aandacht voor uw voeten staan centraal. Tijdens uw afspraak is er ruimte voor uw wensen, vragen en praktische uitleg voor thuis.'],
   '/contact': ['Contact en route | Joanne Busscher Pedicure in Borne', 'Veldovenweg 17, 7621 GR Borne. Bel 06-54331250, stuur Joanne een WhatsApp-bericht of plan uw route naar de pedicurepraktijk. Bezoek op afspraak.', 'Contact en route naar de praktijk in Borne', 'U bent op afspraak welkom aan de Veldovenweg 17, 7621 GR Borne. Wilt u eerst iets vragen of uw afspraak bespreken? Bel Joanne of stuur een bericht.'],
-  [LOCAL_PAGE_PATH]: ['Pedicure in Twente | Naar de praktijk in Borne', 'Plan uw bezoek aan Joanne Busscher Pedicure in Borne. Kies uw vertrekplaats in Twente voor de route, tarieven en een afspraak met of zonder intake.', 'Pedicure in Twente, op afspraak in Borne', 'Waar vertrekt u? Bekijk hoe u vanuit uw woonplaats naar de praktijk aan de Veldovenweg 17 in Borne reist. U kunt bij Joanne terecht voor reguliere voetverzorging en de verzorging van uw nagels.'],
+  [LOCAL_PAGE_PATH]: ['Pedicure in Twente | Tarieven en afspraak in Borne', 'Op zoek naar een pedicure in Twente? Bekijk de tarieven van Joanne Busscher, plan uw route naar Borne en bereken hoeveel tijd uw afspraak en reis samen kosten.', 'Pedicure in Twente, op afspraak in Borne', 'Bij Joanne Busscher in Borne kunt u terecht voor reguliere voetverzorging en het verzorgen van uw nagels. Kies uw route naar de Veldovenweg 17 en bekijk welke behandeling in uw dag past.'],
   ...Object.fromEntries(Object.entries(REGIONAL_GUIDES).map(([path, guide]) => [path, guide.meta])),
   [CARE_PAGE_PATH]: ['Reguliere voetverzorging in Borne | Joanne Busscher', 'Verzorgde voeten en nagels? Lees over reguliere pedicure, een verzorgingsmoment en het kiezen van een passende afspraak bij Joanne Busscher in Borne.', 'Persoonlijke voetverzorging in Borne', 'Verzorgde voeten verdienen ook aandacht als u geen specifieke klacht heeft. Bij Joanne Busscher kunt u terecht voor reguliere pedicure in Borne, met ruimte om uw verzorgingswensen te bespreken.'],
   '/afspraak': ['Pedicureafspraak in Borne maken | Joanne Busscher', 'Maak online een afspraak bij Joanne Busscher Pedicure in Borne. Kies een eerste bezoek met intake of een vervolgbehandeling. U heeft geen account nodig.', 'Maak uw pedicureafspraak in Borne', 'Kies een eerste bezoek met intake of een vervolgbehandeling. U ziet de prijs en de duur voordat u bevestigt. U hoeft geen account aan te maken.'],
@@ -37,10 +37,12 @@ export const LOCAL_COPY = {
   homeHeading: 'Uw pedicure in Borne en de regio Twente',
   homeIntro: 'U vindt Joanne Busscher Pedicure aan de Veldovenweg 17 in Borne. Komt u uit een andere plaats in Twente? Kies uw vertrekplaats om de reis te plannen en bekijk hoeveel tijd u voor uw bezoek nodig heeft.',
   regionIntro: PAGE_META[LOCAL_PAGE_PATH][3],
-  visitHeading: 'Een behandeling die bij uw bezoek past',
-  visitText: 'Komt u voor het eerst, kies dan een eerste afspraak met intake. Bent u al eerder bij Joanne geweest, dan kunt u een vervolgbehandeling kiezen. Voor gerichte verzorging of twijfel over de juiste behandeling kunt u eerst contact opnemen. De actuele prijs en gereserveerde tijd staan bij de behandeling.',
-  locationHeading: 'Uw bezoek aan de praktijk in Borne',
-  locationText: 'Uw afspraak vindt plaats aan de Veldovenweg 17, 7621 GR Borne. Gebruik dit adres voor uw route en kom op het afgesproken tijdstip. Heeft u vooraf een praktische vraag over uw bezoek? Bel of mail Joanne, zodat u weet waar u aan toe bent.',
+  visitHeading: 'Welke pedicureafspraak past bij u?',
+  visitText: 'Komt u voor het eerst bij Joanne? Kies dan een behandeling met intake, ook als u al bij een andere pedicure in Twente bent geweest. Joanne bespreekt eerst met u wat u aan uw voeten en nagels wilt laten verzorgen. Daarna begint de behandeling.',
+  returnText: 'Bent u al klant en wilt u dezelfde verzorging als de vorige keer? Kies dan een vervolgbehandeling. Wilt u alleen uw nagels laten knippen? Overleg vooraf met Joanne over de prijs en duur van een deelbehandeling.',
+  locationHeading: 'Uw route naar de praktijk',
+  locationText: 'De praktijk ligt aan de Veldovenweg 17, 7621 GR Borne. Kies hoe u reist en vul in Google Maps uw vertrekadres in. Komt u met de trein of de buurtbus? Bekijk dan ook de wandeling vanaf station Borne.',
+  timingText: 'Reist u met het openbaar vervoer door Twente? Plan eerst uw aankomst bij de praktijk. Tel de behandeltijd en de wandeling terug naar het station bij uw afspraaktijd op en kijk welke aansluiting u dan kunt halen.',
 };
 // The contact and visitor guidance must remain available when live services
 // are still loading, including on the prerendered pages.
@@ -98,8 +100,17 @@ export function practiceMap(practice = PUBLIC_PRACTICE) {
 }
 
 export function regionalRoute(city, mode) {
-  return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(city + ', Nederland')}&destination=${encodeURIComponent(PUBLIC_PRACTICE.address + ', ' + PUBLIC_PRACTICE.postalCode + ' ' + PUBLIC_PRACTICE.city + ', Nederland')}&travelmode=${mode}`;
+  const origin = city ? '&origin=' + encodeURIComponent(city + ', Nederland') : '';
+  return `https://www.google.com/maps/dir/?api=1${origin}&destination=${encodeURIComponent(PUBLIC_PRACTICE.address + ', ' + PUBLIC_PRACTICE.postalCode + ' ' + PUBLIC_PRACTICE.city + ', Nederland')}&travelmode=${mode}`;
 }
+
+export const TWENTE_ROUTES = [
+  { mode: 'driving', label: 'Met de auto' },
+  { mode: 'bicycling', label: 'Op de fiets' },
+  { mode: 'transit', label: 'Met het ov' },
+  { mode: 'walking', label: 'Lopen vanaf station Borne', origin: 'Station Borne' },
+].map(({ mode, label, origin }) => ({ mode, label, href: regionalRoute(origin, mode) }));
+
 export const CARE_SECTIONS = [
   { title: 'Wat is reguliere pedicure?', paragraphs: ['Reguliere pedicure draait om de verzorging van uw voeten en nagels. Misschien vindt u het prettig om daarvoor regelmatig een moment te reserveren, of wilt u uw voeten laten verzorgen voorafgaand aan een vakantie of een bijzonder moment. U hoeft geen specifieke klacht te hebben om een afspraak te maken.', 'Tijdens uw bezoek bespreekt Joanne welke verzorging bij uw wensen past. De praktijk biedt verschillende afspraken; de precieze invulling wordt persoonlijk afgestemd.'], links: [['/behandelingen', 'Bekijk de pedicurebehandelingen']] },
   { title: 'Een eerste bezoek of een vervolgafspraak?', paragraphs: ['Bent u nog niet eerder bij Joanne geweest? Kies dan de eerste pedicureafspraak met intake. Zo is er tijd om elkaar te leren kennen en uw wensen te bespreken. Bent u al klant, dan kiest u een vervolgbehandeling. Wilt u alleen een specifiek onderdeel laten verzorgen, overleg dan vooraf over een deelbehandeling.', 'Wilt u weten wat uw bezoek kost of hoeveel tijd u ervoor moet reserveren? Bekijk de actuele tarieven bij de behandelingen. Zo kunt u vooraf een passende keuze maken.'], links: [['/eerste-afspraak', 'Uw eerste bezoek'], ['/tarieven', 'Bekijk de prijzen en behandeltijd']] },
@@ -115,7 +126,8 @@ export const CARE_TEASER = { heading: 'Reguliere voetverzorging, ook zonder spec
 
 export const LOCAL_FAQ = [
   ['Waar zit Joanne Busscher Pedicure in Borne?', 'De praktijk is gevestigd aan de Veldovenweg 17, 7621 GR Borne. Behandeling vindt plaats op afspraak. Op de contactpagina vindt u het adres, de contactgegevens en een routekoppeling.'],
-  ['Kan ik ook vanuit een plaats in de omgeving komen?', 'Ja, ook als u in Almelo, Hengelo, Hertme, Zenderen, Delden of elders in Twente woont, bent u welkom voor een afspraak in de praktijk in Borne.'],
+  ['Kan ik een afspraak maken als mijn woonplaats er niet bij staat?', 'Ja, u bent vanuit heel Twente welkom in de praktijk in Borne. Kies bovenaan de pagina de auto, de fiets of het ov. Vul in de routeplanner uw eigen adres in om de reistijd vanaf huis te zien.'],
+  ['Hoeveel tijd houd ik vrij voor een pedicurebezoek?', 'Tel de behandeltijd, de heenreis en de terugreis bij elkaar op. Duurt de heenreis bijvoorbeeld 20 minuten en reist u even lang terug? Houd dan 40 minuten extra vrij naast uw behandeling. Reken tijd voor parkeren of overstappen apart mee.'],
   ['Welke behandeling kies ik voor mijn eerste bezoek?', 'Kies een eerste afspraak met intake. Zo is er tijd om kennis te maken en uw wensen te bespreken. Heeft u een specifieke vraag over de juiste behandeling, neem dan vooraf contact op.'],
   ['Hoe plan ik mijn bezoek aan de praktijk?', 'Bekijk de afspraakpagina voor de mogelijkheden om te plannen. Ziet u geen geschikt moment of is online boeken nog niet beschikbaar? Bel of mail Joanne om over uw afspraak te overleggen.'],
 ];
