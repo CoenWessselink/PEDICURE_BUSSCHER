@@ -115,6 +115,17 @@ test('real home and regional React content retain the practical location copy an
   assert.ok(regionalText.includes('7621 GR Borne'));
 });
 
+test('React preserves the practice links and the home introduction after loading', () => {
+  const main = path => renderAt(canonicalPath(path)).html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)[1];
+  const home = main('/');
+  for (const copy of [PAGE_META['/'][3], LOCAL_COPY.welcome, LOCAL_COPY.aftercare]) assert.ok(textContent(home).includes(copy));
+  assert.ok(hrefs(home).includes('/joanne-busscher-pedicure.vcf'));
+  for (const path of ['/pedicure-borne-omgeving', CARE_PAGE_PATH, ...Object.keys(REGIONAL_GUIDES)]) {
+    const links = [...main(path).matchAll(/<a\b[^>]*href="\/"[^>]*>([\s\S]*?)<\/a>/g)];
+    assert.ok(links.some(link => textContent(link[1]) === 'Uw pedicure in Borne'), path);
+  }
+});
+
 test('the real initial React route migrates an old root anchor without losing its query', () => {
   const { html, location } = renderAt('/?bron=oude%2Bsite#contact');
   assert.equal(location, `${SITE_ORIGIN}/contact/?bron=oude%2Bsite`);

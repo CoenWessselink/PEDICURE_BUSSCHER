@@ -206,6 +206,26 @@ test('local discovery content exists in initial HTML and refers to one real prac
   assert.equal(businesses[0].address.streetAddress, 'Veldovenweg 17');
 });
 
+test('the Borne practice and Twente travel guide have distinct destinations before JavaScript', async () => {
+  const home = await readPage('/');
+  const main = elements(home, 'main')[0].content;
+  assert.match(pageSeo('/').title, /^Pedicure Borne\b/);
+  assert.match(pageSeo(LOCAL_PAGE_PATH).heading, /Twente/);
+  for (const copy of [LOCAL_COPY.welcome, LOCAL_COPY.aftercare, 'voorkeursdagen']) assert.ok(textContent(main).includes(copy));
+  assert.ok(hrefs(main).includes('/joanne-busscher-pedicure.vcf'));
+  const graph = JSON.parse(jsonScripts(home)[0].content)['@graph'];
+  const business = graph.find(node => node['@type'] === 'HealthAndBeautyBusiness');
+  assert.equal(graph.find(node => node['@type'] === 'WebPage').mainEntity['@id'], business['@id']);
+  assert.equal(business.url, canonicalUrl('/'));
+  assert.ok(elements(main, 'a').some(a => a.attributes.href === canonicalPath(LOCAL_PAGE_PATH) && textContent(a.content) === 'Pedicure in Twente'));
+  for (const path of [LOCAL_PAGE_PATH, CARE_PAGE_PATH, ...Object.keys(REGIONAL_GUIDES)]) {
+    const html = await readPage(path);
+    const links = elements(elements(html, 'main')[0].content, 'a');
+    assert.ok(links.some(a => a.attributes.href === '/' && textContent(a.content) === 'Uw pedicure in Borne'), path);
+    assert.equal(canonicals(html)[0].href, canonicalUrl(path));
+  }
+});
+
 test('the deployable top-level 404 is a noindex error page with useful links and no homepage SEO', async () => {
   // Cloudflare supplies the HTTP 404 status for this artifact; live status is checked after deployment.
   const html = await readOutput('404.html');

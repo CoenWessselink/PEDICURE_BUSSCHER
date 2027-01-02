@@ -29,15 +29,16 @@ const pages = [
   ],
   [
     "/",
-    "Een afspraak bij Joanne in Borne",
-    "Komt u voor het eerst voor voetverzorging? Kies een behandeling met intake. Bent u al eerder bij Joanne geweest en wilt u dezelfde verzorging? Bekijk dan de vervolgbehandeling bij de tarieven.",
-    "Waar vindt de behandeling plaats?",
-    "U bent welkom op afspraak aan de Veldovenweg 17 in Borne. Op de contactpagina vindt u de route."
+    "Het adres bij de hand",
+    "Sla mijn contactgegevens op in uw telefoon. Zo heeft u het adres van de praktijk en mijn telefoonnummer bij de hand als u onderweg bent.",
+    "Wat vul ik in op mijn navigatie?",
+    "Gebruik Veldovenweg 17, 7621 GR Borne. Op de contactpagina kunt u de route openen en uw eigen vertrekadres invullen."
   ]
 ]
 // These fragments are rendered by both the static build and the visitor app.
 // No client input, appointment data or hard-coded prices in this module.
 const visit = {
+ '/': '<p><a download href="/joanne-busscher-pedicure.vcf">Bewaar de praktijkgegevens (.vcf)</a></p>',
  '/tarieven': `<h3>Welke prijs hoort bij uw afspraak?</h3>
  <dl style="margin:0;display:grid;gap:.45rem">
  <dt><strong>Eerste bezoek</strong></dt><dd style="margin:0">Kijk naar het tarief mét intake. De tijd voor kennismaking hoort bij deze afspraak.</dd>

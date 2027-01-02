@@ -17,7 +17,7 @@ export const SOCIAL_IMAGE_ALT = 'Joanne Busscher Pedicure in Borne';
 
 // [search title, description, visible main heading, introductory paragraph]
 export const PAGE_META = {
-  '/': ['Pedicure Borne | Tarieven en afspraak bij Joanne Busscher', 'Pedicure aan de Veldovenweg 17 in Borne. Bekijk de prijzen en behandeltijd voor uw eerste bezoek of vervolgafspraak en plan uw afspraak online.', 'Pedicure in Borne. Met aandacht voor uw voeten.', 'Welkom in de pedicurepraktijk van Joanne Busscher aan de Veldovenweg 17 in Borne. U kunt hier op afspraak terecht voor reguliere voetverzorging. Kies bij uw eerste bezoek een behandeling met intake.'],
+  '/': ['Pedicure Borne | Tarieven en afspraak bij Joanne Busscher', 'Pedicure in Borne aan de Veldovenweg 17. Joanne Busscher verzorgt uw voeten en nagels. Bekijk de tarieven en behandeltijd of maak een afspraak.', 'Pedicure in Borne. Met aandacht voor uw voeten.', 'Ik ben Joanne Busscher. In mijn praktijk aan de Veldovenweg 17 in Borne verzorg ik uw voeten en nagels. U bent welkom op afspraak, ook als u geen klachten heeft.'],
   '/behandelingen': ['Pedicurebehandelingen in Borne | Joanne Busscher', 'Bekijk de pedicurebehandelingen van Joanne Busscher in Borne: een eerste bezoek met intake, vervolgbehandeling en gerichte voetverzorging in overleg.', 'Pedicurebehandelingen in Borne', 'Kies voor reguliere voetverzorging in Borne: een eerste pedicurebehandeling met intake, een vervolgbehandeling of een deelbehandeling in overleg. Bekijk hieronder de actuele mogelijkheden en bespreek uw wensen met Joanne.'],
   '/eerste-afspraak': ['Eerste pedicureafspraak in Borne | Joanne Busscher', 'Voor het eerst naar Joanne Busscher Pedicure in Borne? Lees hoe uw eerste afspraak met intake verloopt en hoe u zich op uw bezoek voorbereidt.', 'Uw eerste pedicureafspraak bij Joanne', 'Tijdens uw eerste afspraak in Borne is er extra tijd voor kennismaking en het bespreken van uw wensen. Kies bij het boeken de eerste behandeling met intake.'],
   '/tarieven': ['Tarieven pedicure in Borne | Prijs en duur per behandeling', 'Vergelijk de tarieven voor een eerste bezoek en een vervolgbehandeling bij Joanne Busscher Pedicure in Borne. Bereken ook uw tijd inclusief de reis.', 'Pedicure in Borne: tarieven en behandeltijd', 'Komt u voor het eerst bij Joanne? Kies de prijs voor een eerste afspraak met intake. Bent u al eerder geweest, bekijk dan de vervolgbehandeling.'],
@@ -34,8 +34,12 @@ export const PAGE_META = {
 };
 
 export const LOCAL_COPY = {
-  homeHeading: 'Uw pedicure in Borne en de regio Twente',
-  homeIntro: 'U vindt Joanne Busscher Pedicure aan de Veldovenweg 17 in Borne. Komt u uit een andere plaats in Twente? Kies uw vertrekplaats om de reis te plannen en bekijk hoeveel tijd u voor uw bezoek nodig heeft.',
+  practiceLink: 'Uw pedicure in Borne',
+  regionLink: 'Pedicure in Twente',
+  welcome: 'Misschien lukt het knippen van uw teennagels niet meer zo makkelijk. Of u heeft een vraag over eelt op uw hielen. Bij uw eerste bezoek nemen we daar even de tijd voor. Samen bespreken we welke verzorging bij u past.',
+  aftercare: 'Ik leg tijdens de behandeling uit wat ik doe. Wilt u weten hoe u uw voeten thuis kunt verzorgen? Dan nemen we dat samen door.',
+  homeHeading: 'Zo komt u bij de praktijk in Borne',
+  homeIntro: 'Komt u met de fiets, de auto of het openbaar vervoer? Kies hieronder uw vertrekplaats voor de route naar de Veldovenweg. Vanaf station Borne kunt u ook de wandelroute bekijken.',
   regionIntro: PAGE_META[LOCAL_PAGE_PATH][3],
   visitHeading: 'Welke pedicureafspraak past bij u?',
   visitText: 'Komt u voor het eerst bij Joanne? Kies dan een behandeling met intake, ook als u al bij een andere pedicure in Twente bent geweest. Joanne bespreekt eerst met u wat u aan uw voeten en nagels wilt laten verzorgen. Daarna begint de behandeling.',
@@ -54,7 +58,7 @@ export const VISIT_GUIDES = {
       'Reist u vanaf een andere plek? Open de kaart bij het praktijkadres en kies daar uw vertrekpunt.',
       'Kies de dag van uw afspraak en stel de aankomsttijd in. Zo ziet u ook de overstappen en de looproute vanaf de halte als u met het openbaar vervoer reist.',
     ],
-    links: [['/tarieven', 'Tarieven en reistijd berekenen'], ...Object.entries(REGIONAL_GUIDES).map(([path, guide]) => [path, guide.linkLabel]), [LOCAL_PAGE_PATH, 'Borne en omgeving']],
+    links: [['/tarieven', 'Tarieven en reistijd berekenen'], ...Object.entries(REGIONAL_GUIDES).map(([path, guide]) => [path, guide.linkLabel]), [LOCAL_PAGE_PATH, 'Routes vanuit Twente']],
   },
   '/eerste-afspraak': {
     heading: 'Wanneer staat uw afspraak vast?',
@@ -115,7 +119,7 @@ export const CARE_SECTIONS = [
   { title: 'Wat is reguliere pedicure?', paragraphs: ['Reguliere pedicure draait om de verzorging van uw voeten en nagels. Misschien vindt u het prettig om daarvoor regelmatig een moment te reserveren, of wilt u uw voeten laten verzorgen voorafgaand aan een vakantie of een bijzonder moment. U hoeft geen specifieke klacht te hebben om een afspraak te maken.', 'Tijdens uw bezoek bespreekt Joanne welke verzorging bij uw wensen past. De praktijk biedt verschillende afspraken; de precieze invulling wordt persoonlijk afgestemd.'], links: [['/behandelingen', 'Bekijk de pedicurebehandelingen']] },
   { title: 'Een eerste bezoek of een vervolgafspraak?', paragraphs: ['Bent u nog niet eerder bij Joanne geweest? Kies dan de eerste pedicureafspraak met intake. Zo is er tijd om elkaar te leren kennen en uw wensen te bespreken. Bent u al klant, dan kiest u een vervolgbehandeling. Wilt u alleen een specifiek onderdeel laten verzorgen, overleg dan vooraf over een deelbehandeling.', 'Wilt u weten wat uw bezoek kost of hoeveel tijd u ervoor moet reserveren? Bekijk de actuele tarieven bij de behandelingen. Zo kunt u vooraf een passende keuze maken.'], links: [['/eerste-afspraak', 'Uw eerste bezoek'], ['/tarieven', 'Bekijk de prijzen en behandeltijd']] },
   { title: 'Maak voetverzorging onderdeel van uw routine', paragraphs: ['Een afspraak kan een prettig vast moment voor uzelf zijn. Er is geen vaste termijn die voor iedereen geldt: bespreek bij uw bezoek of en wanneer u terug wilt komen, rekening houdend met uw wensen en agenda.', 'Wilt u tussendoor iets vragen over de dagelijkse verzorging van uw voeten en nagels? Noteer uw vraag en neem die mee naar uw volgende afspraak.'], links: [['/afspraak', 'Plan uw verzorgingsmoment']] },
-  { title: 'Een afspraak dichtbij, in Borne', paragraphs: ['De praktijk is gevestigd aan de Veldovenweg 17 in Borne. Ook vanuit Hertme, Zenderen, Hengelo en Delden kunt u een afspraak maken op deze locatie. Bekijk de route vooraf en kom op het afgesproken tijdstip.', 'U kunt uw voorkeur voor een afspraak online doorgeven of rechtstreeks met Joanne overleggen. Twijfelt u over uw keuze? Bel of mail gerust.'], links: [['/contact', 'Contact en route'], ['/pedicure-borne-omgeving', 'Praktische informatie voor Borne en omgeving']] },
+  { title: 'Een afspraak dichtbij, in Borne', paragraphs: ['De praktijk is gevestigd aan de Veldovenweg 17 in Borne. Ook vanuit Hertme, Zenderen, Hengelo en Delden kunt u een afspraak maken op deze locatie. Bekijk de route vooraf en kom op het afgesproken tijdstip.', 'U kunt uw voorkeur voor een afspraak online doorgeven of rechtstreeks met Joanne overleggen. Twijfelt u over uw keuze? Bel of mail gerust.'], links: [['/contact', 'Contact en route'], [LOCAL_PAGE_PATH, 'Routes vanuit Twente']] },
 ];
 export const CARE_FAQ = [
   ['Kan ik voor gewone voetverzorging een afspraak maken?', 'Ja. Joanne richt zich op reguliere pedicure. U kunt ook zonder specifieke klacht een verzorgingsmoment plannen.'],
@@ -181,7 +185,8 @@ export function structuredData(path) {
     { '@type': 'WebSite', '@id': `${SITE_ORIGIN}/#website`, url: `${SITE_ORIGIN}/`, name: PUBLIC_PRACTICE.name, inLanguage: 'nl-NL', publisher: { '@id': businessId } },
     { '@type': 'WebPage', '@id': `${page.canonical}#webpage`, url: page.canonical, name: page.title, description: page.description, inLanguage: 'nl-NL', isPartOf: { '@id': `${SITE_ORIGIN}/#website` }, about: { '@id': businessId } },
   ];
-  if (page.path !== '/') graph[2].breadcrumb = { '@id': `${page.canonical}#breadcrumb` };
+  if (page.path === '/') graph[2].mainEntity = { '@id': businessId };
+  else graph[2].breadcrumb = { '@id': `${page.canonical}#breadcrumb` };
   if (['/', '/behandelingen', '/tarieven', '/afspraak', '/eerste-afspraak', CARE_PAGE_PATH, LOCAL_PAGE_PATH, ...Object.keys(REGIONAL_GUIDES)].includes(page.path)) graph.push({ '@type': 'Service', '@id': `${SITE_ORIGIN}/#reguliere-pedicure`, name: 'Reguliere pedicure en voetverzorging', serviceType: 'Reguliere pedicure', provider: { '@id': businessId }, availableChannel: { '@type': 'ServiceChannel', serviceLocation: { '@id': businessId } }, url: `${SITE_ORIGIN}/behandelingen/` });
   if (page.path !== '/') graph.push({ '@type': 'BreadcrumbList', '@id': `${page.canonical}#breadcrumb`, itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` }, { '@type': 'ListItem', position: 2, name: page.heading, item: page.canonical }] });
   return { '@context': 'https://schema.org', '@graph': graph };
